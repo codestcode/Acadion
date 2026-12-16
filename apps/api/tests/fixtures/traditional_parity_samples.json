@@ -1,0 +1,642 @@
+[
+  {
+    "index": 0,
+    "actual_label": 0,
+    "features": {
+      "Marital Status": 1.0,
+      "Application mode": 1.0,
+      "Application order": 2.0,
+      "Course": 9670.0,
+      "Daytime/evening attendance": 1.0,
+      "Previous qualification": 1.0,
+      "Previous qualification (grade)": 131.0,
+      "Nacionality": 1.0,
+      "Mother's qualification": 1.0,
+      "Father's qualification": 19.0,
+      "Mother's occupation": 4.0,
+      "Father's occupation": 7.0,
+      "Admission grade": 135.9,
+      "Displaced": 1.0,
+      "Educational special needs": 0.0,
+      "Debtor": 0.0,
+      "Tuition fees up to date": 1.0,
+      "Gender": 0.0,
+      "Scholarship holder": 1.0,
+      "Age at enrollment": 18.0,
+      "International": 0.0,
+      "Curricular units 1st sem (credited)": 0.0,
+      "Curricular units 1st sem (enrolled)": 6.0,
+      "Curricular units 1st sem (evaluations)": 6.0,
+      "Curricular units 1st sem (approved)": 6.0,
+      "Curricular units 1st sem (grade)": 13.16666667,
+      "Curricular units 1st sem (without evaluations)": 0.0,
+      "Curricular units 2nd sem (credited)": 0.0,
+      "Curricular units 2nd sem (enrolled)": 6.0,
+      "Curricular units 2nd sem (evaluations)": 8.0,
+      "Curricular units 2nd sem (approved)": 6.0,
+      "Curricular units 2nd sem (grade)": 12.42857143,
+      "Curricular units 2nd sem (without evaluations)": 0.0,
+      "Unemployment rate": 8.9,
+      "Inflation rate": 1.4,
+      "GDP": 3.51
+    },
+    "expected": {
+      "lightgbm": {
+        "dropout_probability": 0.044454581048909786,
+        "predicted_class": 0
+      },
+      "xgboost": {
+        "dropout_probability": 0.04066547332331538,
+        "predicted_class": 0
+      },
+      "catboost": {
+        "dropout_probability": 0.04597265380887741,
+        "predicted_class": 0
+      },
+      "logistic_regression": {
+        "dropout_probability": 0.020742809854567598,
+        "predicted_class": 0
+      },
+      "ensemble": {
+        "dropout_probability": 0.040481863904348526,
+        "predicted_class": 0
+      }
+    }
+  },
+  {
+    "index": 1,
+    "actual_label": 0,
+    "features": {
+      "Marital Status": 1.0,
+      "Application mode": 1.0,
+      "Application order": 1.0,
+      "Course": 9119.0,
+      "Daytime/evening attendance": 1.0,
+      "Previous qualification": 1.0,
+      "Previous qualification (grade)": 163.0,
+      "Nacionality": 1.0,
+      "Mother's qualification": 19.0,
+      "Father's qualification": 37.0,
+      "Mother's occupation": 5.0,
+      "Father's occupation": 8.0,
+      "Admission grade": 150.8,
+      "Displaced": 1.0,
+      "Educational special needs": 0.0,
+      "Debtor": 0.0,
+      "Tuition fees up to date": 1.0,
+      "Gender": 1.0,
+      "Scholarship holder": 0.0,
+      "Age at enrollment": 18.0,
+      "International": 0.0,
+      "Curricular units 1st sem (credited)": 0.0,
+      "Curricular units 1st sem (enrolled)": 5.0,
+      "Curricular units 1st sem (evaluations)": 9.0,
+      "Curricular units 1st sem (approved)": 4.0,
+      "Curricular units 1st sem (grade)": 10.5,
+      "Curricular units 1st sem (without evaluations)": 0.0,
+      "Curricular units 2nd sem (credited)": 0.0,
+      "Curricular units 2nd sem (enrolled)": 5.0,
+      "Curricular units 2nd sem (evaluations)": 11.0,
+      "Curricular units 2nd sem (approved)": 2.0,
+      "Curricular units 2nd sem (grade)": 10.5,
+      "Curricular units 2nd sem (without evaluations)": 3.0,
+      "Unemployment rate": 7.6,
+      "Inflation rate": 2.6,
+      "GDP": 0.32
+    },
+    "expected": {
+      "lightgbm": {
+        "dropout_probability": 0.20542275759820658,
+        "predicted_class": 0
+      },
+      "xgboost": {
+        "dropout_probability": 0.23161651566624641,
+        "predicted_class": 0
+      },
+      "catboost": {
+        "dropout_probability": 0.3472879077195094,
+        "predicted_class": 0
+      },
+      "logistic_regression": {
+        "dropout_probability": 0.16118144047234134,
+        "predicted_class": 0
+      },
+      "ensemble": {
+        "dropout_probability": 0.25498780208879274,
+        "predicted_class": 0
+      }
+    }
+  },
+  {
+    "index": 2,
+    "actual_label": 1,
+    "features": {
+      "Marital Status": 1.0,
+      "Application mode": 7.0,
+      "Application order": 1.0,
+      "Course": 9003.0,
+      "Daytime/evening attendance": 1.0,
+      "Previous qualification": 3.0,
+      "Previous qualification (grade)": 140.0,
+      "Nacionality": 1.0,
+      "Mother's qualification": 39.0,
+      "Father's qualification": 39.0,
+      "Mother's occupation": 9.0,
+      "Father's occupation": 4.0,
+      "Admission grade": 140.0,
+      "Displaced": 0.0,
+      "Educational special needs": 0.0,
+      "Debtor": 0.0,
+      "Tuition fees up to date": 1.0,
+      "Gender": 1.0,
+      "Scholarship holder": 0.0,
+      "Age at enrollment": 50.0,
+      "International": 0.0,
+      "Curricular units 1st sem (credited)": 2.0,
+      "Curricular units 1st sem (enrolled)": 6.0,
+      "Curricular units 1st sem (evaluations)": 8.0,
+      "Curricular units 1st sem (approved)": 2.0,
+      "Curricular units 1st sem (grade)": 13.5,
+      "Curricular units 1st sem (without evaluations)": 0.0,
+      "Curricular units 2nd sem (credited)": 1.0,
+      "Curricular units 2nd sem (enrolled)": 6.0,
+      "Curricular units 2nd sem (evaluations)": 9.0,
+      "Curricular units 2nd sem (approved)": 1.0,
+      "Curricular units 2nd sem (grade)": 13.0,
+      "Curricular units 2nd sem (without evaluations)": 0.0,
+      "Unemployment rate": 15.5,
+      "Inflation rate": 2.8,
+      "GDP": -4.06
+    },
+    "expected": {
+      "lightgbm": {
+        "dropout_probability": 0.886677701631272,
+        "predicted_class": 1
+      },
+      "xgboost": {
+        "dropout_probability": 0.9088736027479172,
+        "predicted_class": 1
+      },
+      "catboost": {
+        "dropout_probability": 0.920181605156569,
+        "predicted_class": 1
+      },
+      "logistic_regression": {
+        "dropout_probability": 0.9730255624553582,
+        "predicted_class": 1
+      },
+      "ensemble": {
+        "dropout_probability": 0.9169052222679002,
+        "predicted_class": 1
+      }
+    }
+  },
+  {
+    "index": 3,
+    "actual_label": 0,
+    "features": {
+      "Marital Status": 1.0,
+      "Application mode": 1.0,
+      "Application order": 2.0,
+      "Course": 9500.0,
+      "Daytime/evening attendance": 1.0,
+      "Previous qualification": 1.0,
+      "Previous qualification (grade)": 137.0,
+      "Nacionality": 1.0,
+      "Mother's qualification": 1.0,
+      "Father's qualification": 3.0,
+      "Mother's occupation": 4.0,
+      "Father's occupation": 3.0,
+      "Admission grade": 124.6,
+      "Displaced": 0.0,
+      "Educational special needs": 0.0,
+      "Debtor": 0.0,
+      "Tuition fees up to date": 1.0,
+      "Gender": 0.0,
+      "Scholarship holder": 0.0,
+      "Age at enrollment": 18.0,
+      "International": 0.0,
+      "Curricular units 1st sem (credited)": 0.0,
+      "Curricular units 1st sem (enrolled)": 7.0,
+      "Curricular units 1st sem (evaluations)": 10.0,
+      "Curricular units 1st sem (approved)": 7.0,
+      "Curricular units 1st sem (grade)": 13.398,
+      "Curricular units 1st sem (without evaluations)": 0.0,
+      "Curricular units 2nd sem (credited)": 0.0,
+      "Curricular units 2nd sem (enrolled)": 8.0,
+      "Curricular units 2nd sem (evaluations)": 8.0,
+      "Curricular units 2nd sem (approved)": 8.0,
+      "Curricular units 2nd sem (grade)": 13.5425,
+      "Curricular units 2nd sem (without evaluations)": 0.0,
+      "Unemployment rate": 15.5,
+      "Inflation rate": 2.8,
+      "GDP": -4.06
+    },
+    "expected": {
+      "lightgbm": {
+        "dropout_probability": 0.03964105090226672,
+        "predicted_class": 0
+      },
+      "xgboost": {
+        "dropout_probability": 0.04029672592878342,
+        "predicted_class": 0
+      },
+      "catboost": {
+        "dropout_probability": 0.036264000701739824,
+        "predicted_class": 0
+      },
+      "logistic_regression": {
+        "dropout_probability": 0.018873068926230297,
+        "predicted_class": 0
+      },
+      "ensemble": {
+        "dropout_probability": 0.035507804792306016,
+        "predicted_class": 0
+      }
+    }
+  },
+  {
+    "index": 4,
+    "actual_label": 1,
+    "features": {
+      "Marital Status": 1.0,
+      "Application mode": 18.0,
+      "Application order": 1.0,
+      "Course": 9773.0,
+      "Daytime/evening attendance": 1.0,
+      "Previous qualification": 1.0,
+      "Previous qualification (grade)": 167.0,
+      "Nacionality": 1.0,
+      "Mother's qualification": 38.0,
+      "Father's qualification": 38.0,
+      "Mother's occupation": 6.0,
+      "Father's occupation": 7.0,
+      "Admission grade": 153.0,
+      "Displaced": 1.0,
+      "Educational special needs": 0.0,
+      "Debtor": 0.0,
+      "Tuition fees up to date": 1.0,
+      "Gender": 1.0,
+      "Scholarship holder": 1.0,
+      "Age at enrollment": 18.0,
+      "International": 0.0,
+      "Curricular units 1st sem (credited)": 0.0,
+      "Curricular units 1st sem (enrolled)": 6.0,
+      "Curricular units 1st sem (evaluations)": 6.0,
+      "Curricular units 1st sem (approved)": 1.0,
+      "Curricular units 1st sem (grade)": 11.0,
+      "Curricular units 1st sem (without evaluations)": 0.0,
+      "Curricular units 2nd sem (credited)": 0.0,
+      "Curricular units 2nd sem (enrolled)": 6.0,
+      "Curricular units 2nd sem (evaluations)": 0.0,
+      "Curricular units 2nd sem (approved)": 0.0,
+      "Curricular units 2nd sem (grade)": 0.0,
+      "Curricular units 2nd sem (without evaluations)": 0.0,
+      "Unemployment rate": 8.9,
+      "Inflation rate": 1.4,
+      "GDP": 3.51
+    },
+    "expected": {
+      "lightgbm": {
+        "dropout_probability": 0.9289169809354253,
+        "predicted_class": 1
+      },
+      "xgboost": {
+        "dropout_probability": 0.9010090380907059,
+        "predicted_class": 1
+      },
+      "catboost": {
+        "dropout_probability": 0.9138342486646213,
+        "predicted_class": 1
+      },
+      "logistic_regression": {
+        "dropout_probability": 0.9853083711644917,
+        "predicted_class": 1
+      },
+      "ensemble": {
+        "dropout_probability": 0.925119747463824,
+        "predicted_class": 1
+      }
+    }
+  },
+  {
+    "index": 5,
+    "actual_label": 0,
+    "features": {
+      "Marital Status": 1.0,
+      "Application mode": 1.0,
+      "Application order": 5.0,
+      "Course": 9500.0,
+      "Daytime/evening attendance": 1.0,
+      "Previous qualification": 1.0,
+      "Previous qualification (grade)": 151.0,
+      "Nacionality": 1.0,
+      "Mother's qualification": 1.0,
+      "Father's qualification": 1.0,
+      "Mother's occupation": 9.0,
+      "Father's occupation": 9.0,
+      "Admission grade": 127.8,
+      "Displaced": 0.0,
+      "Educational special needs": 0.0,
+      "Debtor": 0.0,
+      "Tuition fees up to date": 1.0,
+      "Gender": 0.0,
+      "Scholarship holder": 1.0,
+      "Age at enrollment": 18.0,
+      "International": 0.0,
+      "Curricular units 1st sem (credited)": 0.0,
+      "Curricular units 1st sem (enrolled)": 8.0,
+      "Curricular units 1st sem (evaluations)": 8.0,
+      "Curricular units 1st sem (approved)": 7.0,
+      "Curricular units 1st sem (grade)": 13.67142857,
+      "Curricular units 1st sem (without evaluations)": 0.0,
+      "Curricular units 2nd sem (credited)": 0.0,
+      "Curricular units 2nd sem (enrolled)": 8.0,
+      "Curricular units 2nd sem (evaluations)": 8.0,
+      "Curricular units 2nd sem (approved)": 7.0,
+      "Curricular units 2nd sem (grade)": 13.67142857,
+      "Curricular units 2nd sem (without evaluations)": 0.0,
+      "Unemployment rate": 12.7,
+      "Inflation rate": 3.7,
+      "GDP": -1.7
+    },
+    "expected": {
+      "lightgbm": {
+        "dropout_probability": 0.03183382903369239,
+        "predicted_class": 0
+      },
+      "xgboost": {
+        "dropout_probability": 0.03030596673488617,
+        "predicted_class": 0
+      },
+      "catboost": {
+        "dropout_probability": 0.03139593790180076,
+        "predicted_class": 0
+      },
+      "logistic_regression": {
+        "dropout_probability": 0.03273657051683631,
+        "predicted_class": 0
+      },
+      "ensemble": {
+        "dropout_probability": 0.03143401278530035,
+        "predicted_class": 0
+      }
+    }
+  },
+  {
+    "index": 6,
+    "actual_label": 1,
+    "features": {
+      "Marital Status": 4.0,
+      "Application mode": 42.0,
+      "Application order": 1.0,
+      "Course": 9147.0,
+      "Daytime/evening attendance": 1.0,
+      "Previous qualification": 1.0,
+      "Previous qualification (grade)": 133.1,
+      "Nacionality": 1.0,
+      "Mother's qualification": 37.0,
+      "Father's qualification": 38.0,
+      "Mother's occupation": 7.0,
+      "Father's occupation": 3.0,
+      "Admission grade": 123.0,
+      "Displaced": 1.0,
+      "Educational special needs": 0.0,
+      "Debtor": 0.0,
+      "Tuition fees up to date": 1.0,
+      "Gender": 1.0,
+      "Scholarship holder": 0.0,
+      "Age at enrollment": 33.0,
+      "International": 0.0,
+      "Curricular units 1st sem (credited)": 0.0,
+      "Curricular units 1st sem (enrolled)": 5.0,
+      "Curricular units 1st sem (evaluations)": 5.0,
+      "Curricular units 1st sem (approved)": 1.0,
+      "Curricular units 1st sem (grade)": 10.0,
+      "Curricular units 1st sem (without evaluations)": 0.0,
+      "Curricular units 2nd sem (credited)": 0.0,
+      "Curricular units 2nd sem (enrolled)": 5.0,
+      "Curricular units 2nd sem (evaluations)": 5.0,
+      "Curricular units 2nd sem (approved)": 0.0,
+      "Curricular units 2nd sem (grade)": 0.0,
+      "Curricular units 2nd sem (without evaluations)": 0.0,
+      "Unemployment rate": 7.6,
+      "Inflation rate": 2.6,
+      "GDP": 0.32
+    },
+    "expected": {
+      "lightgbm": {
+        "dropout_probability": 0.9561477038173638,
+        "predicted_class": 1
+      },
+      "xgboost": {
+        "dropout_probability": 0.9507580399513245,
+        "predicted_class": 1
+      },
+      "catboost": {
+        "dropout_probability": 0.9238062350615819,
+        "predicted_class": 1
+      },
+      "logistic_regression": {
+        "dropout_probability": 0.9244054257772047,
+        "predicted_class": 1
+      },
+      "ensemble": {
+        "dropout_probability": 0.9387194320803064,
+        "predicted_class": 1
+      }
+    }
+  },
+  {
+    "index": 7,
+    "actual_label": 1,
+    "features": {
+      "Marital Status": 1.0,
+      "Application mode": 1.0,
+      "Application order": 2.0,
+      "Course": 171.0,
+      "Daytime/evening attendance": 1.0,
+      "Previous qualification": 1.0,
+      "Previous qualification (grade)": 136.0,
+      "Nacionality": 1.0,
+      "Mother's qualification": 39.0,
+      "Father's qualification": 1.0,
+      "Mother's occupation": 3.0,
+      "Father's occupation": 4.0,
+      "Admission grade": 134.3,
+      "Displaced": 1.0,
+      "Educational special needs": 0.0,
+      "Debtor": 1.0,
+      "Tuition fees up to date": 1.0,
+      "Gender": 0.0,
+      "Scholarship holder": 0.0,
+      "Age at enrollment": 19.0,
+      "International": 0.0,
+      "Curricular units 1st sem (credited)": 0.0,
+      "Curricular units 1st sem (enrolled)": 0.0,
+      "Curricular units 1st sem (evaluations)": 0.0,
+      "Curricular units 1st sem (approved)": 0.0,
+      "Curricular units 1st sem (grade)": 0.0,
+      "Curricular units 1st sem (without evaluations)": 0.0,
+      "Curricular units 2nd sem (credited)": 0.0,
+      "Curricular units 2nd sem (enrolled)": 0.0,
+      "Curricular units 2nd sem (evaluations)": 0.0,
+      "Curricular units 2nd sem (approved)": 0.0,
+      "Curricular units 2nd sem (grade)": 0.0,
+      "Curricular units 2nd sem (without evaluations)": 0.0,
+      "Unemployment rate": 12.4,
+      "Inflation rate": 0.5,
+      "GDP": 1.79
+    },
+    "expected": {
+      "lightgbm": {
+        "dropout_probability": 0.5541623657304454,
+        "predicted_class": 1
+      },
+      "xgboost": {
+        "dropout_probability": 0.4894510582089424,
+        "predicted_class": 0
+      },
+      "catboost": {
+        "dropout_probability": 0.4922107229100102,
+        "predicted_class": 0
+      },
+      "logistic_regression": {
+        "dropout_probability": 0.5923247942695505,
+        "predicted_class": 1
+      },
+      "ensemble": {
+        "dropout_probability": 0.5220258281437831,
+        "predicted_class": 1
+      }
+    }
+  },
+  {
+    "index": 8,
+    "actual_label": 0,
+    "features": {
+      "Marital Status": 1.0,
+      "Application mode": 17.0,
+      "Application order": 3.0,
+      "Course": 9500.0,
+      "Daytime/evening attendance": 1.0,
+      "Previous qualification": 1.0,
+      "Previous qualification (grade)": 156.0,
+      "Nacionality": 1.0,
+      "Mother's qualification": 19.0,
+      "Father's qualification": 37.0,
+      "Mother's occupation": 4.0,
+      "Father's occupation": 9.0,
+      "Admission grade": 132.3,
+      "Displaced": 1.0,
+      "Educational special needs": 0.0,
+      "Debtor": 0.0,
+      "Tuition fees up to date": 1.0,
+      "Gender": 1.0,
+      "Scholarship holder": 1.0,
+      "Age at enrollment": 18.0,
+      "International": 0.0,
+      "Curricular units 1st sem (credited)": 0.0,
+      "Curricular units 1st sem (enrolled)": 7.0,
+      "Curricular units 1st sem (evaluations)": 7.0,
+      "Curricular units 1st sem (approved)": 6.0,
+      "Curricular units 1st sem (grade)": 13.26666667,
+      "Curricular units 1st sem (without evaluations)": 0.0,
+      "Curricular units 2nd sem (credited)": 0.0,
+      "Curricular units 2nd sem (enrolled)": 7.0,
+      "Curricular units 2nd sem (evaluations)": 7.0,
+      "Curricular units 2nd sem (approved)": 6.0,
+      "Curricular units 2nd sem (grade)": 13.26666667,
+      "Curricular units 2nd sem (without evaluations)": 0.0,
+      "Unemployment rate": 7.6,
+      "Inflation rate": 2.6,
+      "GDP": 0.32
+    },
+    "expected": {
+      "lightgbm": {
+        "dropout_probability": 0.03292714247657162,
+        "predicted_class": 0
+      },
+      "xgboost": {
+        "dropout_probability": 0.0316407629288733,
+        "predicted_class": 0
+      },
+      "catboost": {
+        "dropout_probability": 0.03940089243099138,
+        "predicted_class": 0
+      },
+      "logistic_regression": {
+        "dropout_probability": 0.05121851243469022,
+        "predicted_class": 0
+      },
+      "ensemble": {
+        "dropout_probability": 0.037615065567411746,
+        "predicted_class": 0
+      }
+    }
+  },
+  {
+    "index": 9,
+    "actual_label": 1,
+    "features": {
+      "Marital Status": 1.0,
+      "Application mode": 7.0,
+      "Application order": 1.0,
+      "Course": 9500.0,
+      "Daytime/evening attendance": 1.0,
+      "Previous qualification": 3.0,
+      "Previous qualification (grade)": 140.0,
+      "Nacionality": 1.0,
+      "Mother's qualification": 34.0,
+      "Father's qualification": 34.0,
+      "Mother's occupation": 0.0,
+      "Father's occupation": 0.0,
+      "Admission grade": 140.0,
+      "Displaced": 0.0,
+      "Educational special needs": 0.0,
+      "Debtor": 0.0,
+      "Tuition fees up to date": 1.0,
+      "Gender": 0.0,
+      "Scholarship holder": 0.0,
+      "Age at enrollment": 28.0,
+      "International": 0.0,
+      "Curricular units 1st sem (credited)": 0.0,
+      "Curricular units 1st sem (enrolled)": 7.0,
+      "Curricular units 1st sem (evaluations)": 0.0,
+      "Curricular units 1st sem (approved)": 0.0,
+      "Curricular units 1st sem (grade)": 0.0,
+      "Curricular units 1st sem (without evaluations)": 0.0,
+      "Curricular units 2nd sem (credited)": 0.0,
+      "Curricular units 2nd sem (enrolled)": 8.0,
+      "Curricular units 2nd sem (evaluations)": 0.0,
+      "Curricular units 2nd sem (approved)": 0.0,
+      "Curricular units 2nd sem (grade)": 0.0,
+      "Curricular units 2nd sem (without evaluations)": 0.0,
+      "Unemployment rate": 7.6,
+      "Inflation rate": 2.6,
+      "GDP": 0.32
+    },
+    "expected": {
+      "lightgbm": {
+        "dropout_probability": 0.9782528186751652,
+        "predicted_class": 1
+      },
+      "xgboost": {
+        "dropout_probability": 0.9855757057666779,
+        "predicted_class": 1
+      },
+      "catboost": {
+        "dropout_probability": 0.9887208263358691,
+        "predicted_class": 1
+      },
+      "logistic_regression": {
+        "dropout_probability": 0.9986424939721021,
+        "predicted_class": 1
+      },
+      "ensemble": {
+        "dropout_probability": 0.9868057944238302,
+        "predicted_class": 1
+      }
+    }
+  }
+]
