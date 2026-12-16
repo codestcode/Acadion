@@ -44,7 +44,7 @@ import {
   RISK_LABELS,
 } from "@/lib/labels";
 import { formatPct, maskStudentId } from "@/lib/risk";
-import { useAuth, useUiPrefs } from "@/components/providers";
+import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
 import { CaseStatusPill } from "@/components/acadion/case-status-pill";
 import { InterventionTag } from "@/components/acadion/intervention-tag";
 import { RiskBadge } from "@/components/acadion/risk-badge";
@@ -125,6 +125,17 @@ function buildImprovementScenarios(student: StudentDetail): ImprovementScenario[
   }
 
   scenarios.push({
+    id: "grade_eval_boost",
+    title: `Complete all evaluations & raise Sem 2 average to 14.0/20`,
+    description: "Structured weekly study lab, formative assessment check-ins, and faculty office hours.",
+    overrides: {
+      cu_2nd_sem_evaluations: Math.max(f.cu_2nd_sem_evaluations, maxUnits),
+      cu_2nd_sem_approved: Math.min(maxUnits, Math.max(f.cu_2nd_sem_approved + 1, Math.ceil(maxUnits * 0.7))),
+      cu_2nd_sem_grade: 14.0,
+    },
+  });
+
+  scenarios.push({
     id: "combined",
     title: "Combined academic + financial support plan",
     description: "Coordinated advisor check-ins, course tutoring, and up-to-date tuition standing.",
@@ -136,7 +147,7 @@ function buildImprovementScenarios(student: StudentDetail): ImprovementScenario[
     },
   });
 
-  return scenarios.slice(0, 3);
+  return scenarios.slice(0, 4);
 }
 
 function suggestedActionMeta(category: string): { owner: string; timeframe: string } {
@@ -158,11 +169,13 @@ interface StudentReportViewProps {
 export function StudentReportView({ studentId, compactDrawer = false }: StudentReportViewProps) {
   const { user } = useAuth();
   const { maskIds } = useUiPrefs();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const canWrite = user?.role === "admin" || user?.role === "advisor";
 
   const [openingCase, setOpeningCase] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+  const autoPrintedRef = React.useRef(false);
 
   const studentQuery = useQuery<StudentDetail>({
     queryKey: ["student-detail", studentId],
@@ -231,6 +244,21 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
     enabled: Boolean(student && canWrite),
     staleTime: 120_000,
   });
+
+  // Auto-open PDF print dialog when launched from Case "Download Report (PDF)"
+  React.useEffect(() => {
+    if (compactDrawer || autoPrintedRef.current || !student || scenariosQuery.isLoading) return;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("autoprint") === "1") {
+      autoPrintedRef.current = true;
+      apiRequest(`/api/v1/students/${student.id}/report-export?format=pdf`, {
+        method: "POST",
+      }).catch(() => {});
+      const timer = window.setTimeout(() => window.print(), 450);
+      return () => window.clearTimeout(timer);
+    }
+  }, [compactDrawer, student, scenariosQuery.isLoading]);
 
   if (studentQuery.isLoading) {
     return (
@@ -399,7 +427,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
           <Box>
             <Group gap="xs" mb={4}>
               <Badge size="sm" variant="light" color="cobalt">
-                Student Early-Warning & Improvement Report
+                {t("reportBadge")}
               </Badge>
               {student.active_case_status && (
                 <CaseStatusPill status={student.active_case_status} />
@@ -426,7 +454,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
                 size="xs"
                 rightSection={<IconExternalLink size={14} />}
               >
-                Full page
+                {t("fullPageBtn")}
               </Button>
             )}
             <Button
@@ -435,7 +463,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
               leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
               onClick={handleCopySummary}
             >
-              {copied ? "Copied" : "Copy summary"}
+              {copied ? "✓" : t("copySummaryBtn")}
             </Button>
             {canWrite && !student.active_case_id && (
               <Button
@@ -445,7 +473,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
                 loading={openingCase}
                 onClick={handleOpenCase}
               >
-                Open case
+                {t("openCase")}
               </Button>
             )}
             <Button
@@ -453,7 +481,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
               leftSection={<IconPrinter size={14} />}
               onClick={handleExportPdf}
             >
-              Export PDF
+              {t("exportPdfBtn")}
             </Button>
           </Group>
         </Group>
@@ -521,10 +549,10 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
       <SimpleGrid cols={{ base: 1, lg: compactDrawer ? 1 : 2 }} spacing="md">
         <Card className="acadion-print-break">
           <Title order={2} mb={4}>
-            Why this student is flagged
+            {t("whyFlaggedTitle")}
           </Title>
           <Text fz={12} c="var(--acadion-text-secondary)" mb="md">
-            Top plain-language risk factors{shapBars ? " backed by LightGBM SHAP attributions" : ""}
+            {t("whyFlaggedDesc")}
           </Text>
 
           <Stack gap="xs">
@@ -603,10 +631,10 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
         {/* How to Improve — Live What-If Scenarios */}
         <Card className="acadion-print-break">
           <Title order={2} mb={4}>
-            How this student can improve
+            {t("howImproveTitle")}
           </Title>
           <Text fz={12} c="var(--acadion-text-secondary)" mb="md">
-            Simulated impact of concrete support interventions (LightGBM what-if engine)
+            {t("howImproveDesc")}
           </Text>
 
           {scenariosQuery.isLoading ? (
@@ -810,10 +838,10 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
       {/* 8. Recommended Action Plan + Linked Case Timeline */}
       <Card className="acadion-print-break">
         <Title order={2} mb={4}>
-          Recommended action plan
+          {t("caseDossierTitle")}
         </Title>
         <Text fz={12} c="var(--acadion-text-secondary)" mb="md">
-          Suggested outreach owners, target timelines, and active case activity
+          {t("caseDossierDesc")}
         </Text>
 
         {interventions.length === 0 ? (

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic, Plus_Jakarta_Sans } from "next/font/google";
 import { ColorSchemeScript, mantineHtmlProps } from "@mantine/core";
 import { Providers } from "@/components/providers";
 import "./globals.css";
@@ -25,6 +25,13 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+const ibmPlexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-arabic",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "ACADION — Early-Warning Student Retention Platform",
   description:
@@ -35,8 +42,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
+      dir="ltr"
       {...mantineHtmlProps}
-      className={`${plusJakarta.variable} ${geist.variable} ${geistMono.variable}`}
+      className={`${plusJakarta.variable} ${geist.variable} ${geistMono.variable} ${ibmPlexArabic.variable}`}
     >
       <head>
         <ColorSchemeScript defaultColorScheme="dark" />

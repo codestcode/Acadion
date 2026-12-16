@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MantineProvider } from "@mantine/core";
+import { DirectionProvider, MantineProvider, useDirection } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { acadionCssVariablesResolver, acadionTheme } from "@/theme/acadion-theme";
@@ -12,6 +12,7 @@ import {
   setOnUnauthorized,
 } from "@/lib/api";
 import { setRiskThresholds } from "@/lib/risk";
+import { TRANSLATIONS, type Locale, type TranslationKey } from "@/lib/i18n";
 import type { ConfigResponse, ServableModelKey, TokenResponse, User } from "@/types/api";
 
 interface AuthContextValue {
@@ -34,6 +35,8 @@ interface UiPrefsContextValue {
   setMaskIds: (v: boolean) => void;
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
+  locale: Locale;
+  setLocale: (loc: Locale) => void;
 }
 
 const UiPrefsContext = React.createContext<UiPrefsContextValue | null>(null);
@@ -50,6 +53,16 @@ export function useUiPrefs(): UiPrefsContextValue {
   const ctx = React.useContext(UiPrefsContext);
   if (!ctx) throw new Error("useUiPrefs must be used inside Providers");
   return ctx;
+}
+
+export function useI18n() {
+  const { locale, setLocale } = useUiPrefs();
+  const isRtl = locale === "ar";
+  const t = React.useCallback(
+    (key: TranslationKey): string => TRANSLATIONS[locale][key],
+    [locale]
+  );
+  return { locale, setLocale, isRtl, t };
 }
 
 function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -119,11 +132,13 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 }
 
 function UiPrefsProvider({ children }: { children: React.ReactNode }) {
+  const { setDirection } = useDirection();
   const [activeModel, setActiveModel] = React.useState<ServableModelKey>("lightgbm");
   const [demoMode, setDemoMode] = React.useState(false);
   const [presentationMode, setPresentationMode] = React.useState(false);
   const [maskIds, setMaskIds] = React.useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+  const [locale, setLocale] = React.useState<Locale>("en");
   const [hydrated, setHydrated] = React.useState(false);
 
   React.useEffect(() => {
@@ -136,6 +151,7 @@ function UiPrefsProvider({ children }: { children: React.ReactNode }) {
           presentationMode: boolean;
           maskIds: boolean;
           sidebarCollapsed: boolean;
+          locale: Locale;
         }>;
         if (parsed.activeModel) setActiveModel(parsed.activeModel);
         if (typeof parsed.demoMode === "boolean") setDemoMode(parsed.demoMode);
@@ -144,6 +160,7 @@ function UiPrefsProvider({ children }: { children: React.ReactNode }) {
         if (typeof parsed.maskIds === "boolean") setMaskIds(parsed.maskIds);
         if (typeof parsed.sidebarCollapsed === "boolean")
           setSidebarCollapsed(parsed.sidebarCollapsed);
+        if (parsed.locale === "ar" || parsed.locale === "en") setLocale(parsed.locale);
       }
     } catch {
       // Ignore localStorage errors
@@ -152,16 +169,25 @@ function UiPrefsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   React.useEffect(() => {
+    const dir = locale === "ar" ? "rtl" : "ltr";
+    setDirection(dir);
+    if (typeof document !== "undefined") {
+      document.documentElement.dir = dir;
+      document.documentElement.lang = locale;
+    }
+  }, [locale, setDirection]);
+
+  React.useEffect(() => {
     if (!hydrated) return;
     try {
       window.localStorage.setItem(
         PREFS_KEY,
-        JSON.stringify({ activeModel, demoMode, presentationMode, maskIds, sidebarCollapsed })
+        JSON.stringify({ activeModel, demoMode, presentationMode, maskIds, sidebarCollapsed, locale })
       );
     } catch {
       // Ignore localStorage errors
     }
-  }, [activeModel, demoMode, presentationMode, maskIds, sidebarCollapsed, hydrated]);
+  }, [activeModel, demoMode, presentationMode, maskIds, sidebarCollapsed, locale, hydrated]);
 
   return (
     <UiPrefsContext.Provider
@@ -176,6 +202,8 @@ function UiPrefsProvider({ children }: { children: React.ReactNode }) {
         setMaskIds,
         sidebarCollapsed,
         setSidebarCollapsed,
+        locale,
+        setLocale,
       }}
     >
       {children}
@@ -198,17 +226,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <MantineProvider
-      theme={acadionTheme}
-      cssVariablesResolver={acadionCssVariablesResolver}
-      defaultColorScheme="dark"
-    >
-      <Notifications position="bottom-right" />
-      <QueryClientProvider client={queryClient}>
-        <UiPrefsProvider>
-          <AuthProvider>{children}</AuthProvider>
-        </UiPrefsProvider>
-      </QueryClientProvider>
-    </MantineProvider>
+    <DirectionProvider initialDirection="ltr">
+      <MantineProvider
+        theme={acadionTheme}
+        cssVariablesResolver={acadionCssVariablesResolver}
+        defaultColorScheme="dark"
+      >
+        <Notifications position="bottom-right" />
+        <QueryClientProvider client={queryClient}>
+          <UiPrefsProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </UiPrefsProvider>
+        </QueryClientProvider>
+      </MantineProvider>
+    </DirectionProvider>
   );
 }

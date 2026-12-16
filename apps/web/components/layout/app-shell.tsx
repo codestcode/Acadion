@@ -42,6 +42,7 @@ import {
   IconEyeOff,
   IconFolders,
   IconInfoCircle,
+  IconLanguage,
   IconLayoutDashboard,
   IconLogout,
   IconMoon,
@@ -55,59 +56,60 @@ import {
 } from "@tabler/icons-react";
 import { apiRequest } from "@/lib/api";
 import { MODEL_DISPLAY_NAMES } from "@/lib/labels";
-import { useAuth, useUiPrefs } from "@/components/providers";
+import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
+import type { TranslationKey } from "@/lib/i18n";
 import type { HealthResponse, ServableModelKey } from "@/types/api";
 
 interface NavItem {
-  label: string;
+  labelKey: TranslationKey;
   href: string;
   icon: typeof IconLayoutDashboard;
   adminOnly?: boolean;
 }
 
 interface NavGroup {
-  heading: string;
+  headingKey: TranslationKey;
   items: NavItem[];
 }
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    heading: "MONITOR",
+    headingKey: "navMonitor",
     items: [
-      { label: "Overview", href: "/", icon: IconLayoutDashboard },
-      { label: "Cohorts", href: "/cohorts", icon: IconFolders },
-      { label: "Batch Screening", href: "/batch", icon: IconUpload },
+      { labelKey: "navOverview", href: "/", icon: IconLayoutDashboard },
+      { labelKey: "navCohorts", href: "/cohorts", icon: IconFolders },
+      { labelKey: "navBatch", href: "/batch", icon: IconUpload },
     ],
   },
   {
-    heading: "ACT",
+    headingKey: "navAct",
     items: [
-      { label: "Predict Student", href: "/predict", icon: IconUserCheck },
-      { label: "Cases", href: "/cases", icon: IconBriefcase },
+      { labelKey: "navPredict", href: "/predict", icon: IconUserCheck },
+      { labelKey: "navCases", href: "/cases", icon: IconBriefcase },
     ],
   },
   {
-    heading: "INSIGHT",
-    items: [{ label: "Model Performance", href: "/models", icon: IconChartBar }],
+    headingKey: "navInsight",
+    items: [{ labelKey: "navModels", href: "/models", icon: IconChartBar }],
   },
   {
-    heading: "SYSTEM",
+    headingKey: "navSystem",
     items: [
-      { label: "Admin", href: "/admin", icon: IconShield, adminOnly: true },
-      { label: "About & System", href: "/about", icon: IconInfoCircle },
+      { labelKey: "navAdmin", href: "/admin", icon: IconShield, adminOnly: true },
+      { labelKey: "navAbout", href: "/about", icon: IconInfoCircle },
     ],
   },
 ];
 
-const ROUTE_TITLES: Record<string, string> = {
-  "/": "Overview",
-  "/cohorts": "Cohorts",
-  "/batch": "Batch Screening",
-  "/predict": "Predict Student",
-  "/cases": "Cases",
-  "/models": "Model Performance",
-  "/admin": "Admin",
-  "/about": "About & System",
+const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
+  "/": "navOverview",
+  "/cohorts": "navCohorts",
+  "/batch": "navBatch",
+  "/predict": "navPredict",
+  "/cases": "navCases",
+  "/models": "navModels",
+  "/admin": "navAdmin",
+  "/about": "navAbout",
 };
 
 const MODEL_SELECT_DATA: Array<{ value: ServableModelKey; label: string }> = [
@@ -136,6 +138,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, logout } = useAuth();
+  const { locale, setLocale, t } = useI18n();
   const {
     activeModel,
     setActiveModel,
@@ -179,21 +182,23 @@ export function AppShell({
         const Icon = item.icon;
         items.push({
           id: item.href,
-          label: item.label,
-          description: `Navigate to ${item.label}`,
+          label: t(item.labelKey),
+          description: t(item.labelKey),
           leftSection: <Icon size={16} stroke={1.7} />,
           onClick: () => router.push(item.href),
         });
       }
     }
     return items;
-  }, [router, user?.role]);
+  }, [router, user?.role, t]);
 
   const breadcrumbTitle = pathname.endsWith("/report")
-    ? "Student Report"
+    ? t("studentReport")
     : pathname.startsWith("/students/")
-      ? "Student Detail"
-      : ROUTE_TITLES[pathname] ?? "Workspace";
+      ? t("studentDetail")
+      : ROUTE_TITLE_KEYS[pathname]
+        ? t(ROUTE_TITLE_KEYS[pathname])
+        : "ACADION";
 
   const handleLogout = async () => {
     await logout();
@@ -285,7 +290,7 @@ export function AppShell({
                 aria-label="Open command search"
               >
                 <IconSearch size={14} stroke={1.8} />
-                <span>Search...</span>
+                <span>{t("searchPlaceholder")}</span>
                 <Kbd size="xs" ml={6}>
                   Ctrl K
                 </Kbd>
@@ -306,7 +311,7 @@ export function AppShell({
                     },
                   }}
                 >
-                  Demo
+                  {t("demoBadge")}
                 </Badge>
               )}
             </Group>
@@ -359,11 +364,33 @@ export function AppShell({
                 }}
               >
                 {apiState === "online"
-                  ? "API online"
+                  ? t("apiOnline")
                   : apiState === "waking"
-                    ? "Waking up"
-                    : "Offline"}
+                    ? t("apiWaking")
+                    : t("apiOffline")}
               </Badge>
+
+              <Tooltip label={locale === "en" ? "التبديل إلى العربية" : "Switch to English"}>
+                <Button
+                  variant="default"
+                  size="xs"
+                  h={30}
+                  px={10}
+                  leftSection={<IconLanguage size={14} stroke={1.8} />}
+                  aria-label="Toggle language"
+                  onClick={() => setLocale(locale === "en" ? "ar" : "en")}
+                  styles={{
+                    root: {
+                      backgroundColor: "var(--acadion-surface)",
+                      borderColor: "var(--acadion-border)",
+                      color: "var(--acadion-text)",
+                      fontWeight: 600,
+                    },
+                  }}
+                >
+                  {locale === "en" ? "عربي" : "EN"}
+                </Button>
+              </Tooltip>
 
               <Tooltip label={computedColorScheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
                 <ActionIcon
@@ -405,18 +432,18 @@ export function AppShell({
                       },
                     }}
                   >
-                    View
+                    {t("viewMenu")}
                   </Button>
                 </Menu.Target>
                 <Menu.Dropdown p="xs">
-                  <Menu.Label>Workspace options</Menu.Label>
+                  <Menu.Label>{t("viewMenu")}</Menu.Label>
                   <Stack gap="xs" px="xs" py={4}>
                     <Switch
                       size="xs"
                       label={
                         <Group gap={6}>
                           <IconDatabase size={14} />
-                          <Text fz={13}>Demo data</Text>
+                          <Text fz={13}>{t("demoMode")}</Text>
                         </Group>
                       }
                       checked={demoMode}
@@ -427,7 +454,7 @@ export function AppShell({
                       label={
                         <Group gap={6}>
                           <IconPresentation size={14} />
-                          <Text fz={13}>Presentation mode</Text>
+                          <Text fz={13}>{t("presentationMode")}</Text>
                         </Group>
                       }
                       checked={presentationMode}
@@ -506,7 +533,7 @@ export function AppShell({
                 if (visibleItems.length === 0) return null;
 
                 return (
-                  <Box key={group.heading}>
+                  <Box key={group.headingKey}>
                     {!sidebarCollapsed && (
                       <Text
                         fz={11}
@@ -517,12 +544,13 @@ export function AppShell({
                         mb={4}
                         style={{ letterSpacing: "0.06em" }}
                       >
-                        {group.heading}
+                        {t(group.headingKey)}
                       </Text>
                     )}
                     <Stack gap={1}>
                       {visibleItems.map((item) => {
                         const Icon = item.icon;
+                        const labelText = t(item.labelKey);
                         const active =
                           item.href === "/"
                             ? pathname === "/"
@@ -544,12 +572,12 @@ export function AppShell({
                             <span className="acadion-nav-icon">
                               <Icon size={16} stroke={1.8} />
                             </span>
-                            {!sidebarCollapsed && <span>{item.label}</span>}
+                            {!sidebarCollapsed && <span>{labelText}</span>}
                           </Link>
                         );
 
                         return sidebarCollapsed ? (
-                          <Tooltip key={item.href} label={item.label} position="right">
+                          <Tooltip key={item.href} label={labelText} position="right">
                             {linkNode}
                           </Tooltip>
                         ) : (

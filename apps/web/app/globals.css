@@ -16,6 +16,18 @@ body {
   overflow-x: hidden;
 }
 
+/* Professional Arabic typography (IBM Plex Sans Arabic) in RTL mode */
+html[dir="rtl"],
+html[dir="rtl"] body,
+html[dir="rtl"] .mantine-Title-root,
+html[dir="rtl"] .mantine-Text-root,
+html[dir="rtl"] .mantine-Button-root,
+html[dir="rtl"] .mantine-Input-input,
+html[dir="rtl"] .mantine-Badge-root {
+  font-family: var(--font-arabic), var(--font-inter), system-ui, sans-serif !important;
+  letter-spacing: 0 !important;
+}
+
 /* 21st.dev Glassy Dashboard + App Dashboard Shell multi-layer frost tokens */
 :root {
   --gd-frost: 16px;
@@ -244,7 +256,7 @@ body {
   box-shadow: inset 0 1px 0 var(--gd-edge-light);
   color: var(--acadion-text-secondary);
   font-size: 12.5px;
-  margin-left: 8px;
+  margin-inline-start: 8px;
   transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
 
@@ -359,11 +371,11 @@ body {
 .acadion-nav-item[data-active="true"]::before {
   content: "";
   position: absolute;
-  left: -1px;
+  inset-inline-start: -1px;
   top: 7px;
   bottom: 7px;
   width: 3px;
-  border-radius: 0 3px 3px 0;
+  border-radius: 3px;
   background-color: var(--acadion-sidebar-active-bar);
 }
 

@@ -51,7 +51,7 @@ import { apiRequest, ApiError } from "@/lib/api";
 import { COURSE_LABELS, getCourseLabel, RISK_LABELS } from "@/lib/labels";
 import { formatPct, maskStudentId } from "@/lib/risk";
 import { AppShell } from "@/components/layout/app-shell";
-import { useAuth, useUiPrefs } from "@/components/providers";
+import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
 import { PageHeader } from "@/components/acadion/page-header";
 import { RiskBadge } from "@/components/acadion/risk-badge";
 import { RiskGauge } from "@/components/acadion/risk-gauge";
@@ -77,6 +77,7 @@ export default function OverviewPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { demoMode, setDemoMode, maskIds, presentationMode } = useUiPrefs();
+  const { t } = useI18n();
   const canWrite = user?.role === "admin" || user?.role === "advisor";
 
   const [selectedCohortId, setSelectedCohortId] = React.useState<string>("");
@@ -179,7 +180,7 @@ export default function OverviewPage() {
   const cohorts = cohortsQuery.data ?? [];
   const overview = overviewQuery.data;
   const cohortSelectData = [
-    { value: "", label: `All ${demoMode ? "demo" : "live"} cohorts` },
+    { value: "", label: demoMode ? t("allCohortsDemo") : t("allCohortsLive") },
     ...cohorts.map((c) => ({ value: c.id, label: `${c.name} (${c.academic_year})` })),
   ];
 
@@ -210,8 +211,8 @@ export default function OverviewPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Cohort Overview"
-        description="Monitor first-year dropout risk across programs and prioritize advisor outreach."
+        title={t("overviewTitle")}
+        description={t("overviewDesc")}
         action={
           <>
             {cohorts.length > 0 && (
@@ -228,10 +229,10 @@ export default function OverviewPage() {
               />
             )}
             <Button variant="default" component={Link} href="/predict">
-              Predict Student
+              {t("predictStudentBtn")}
             </Button>
             <Button component={Link} href="/batch" leftSection={<IconUpload size={15} />}>
-              Batch Screen
+              {t("batchScreenBtn")}
             </Button>
           </>
         }
@@ -334,25 +335,25 @@ export default function OverviewPage() {
       {/* Active Dashboard */}
       {overview && cohorts.length > 0 && (
         <Stack gap="md">
-          {/* 4 KPI Cards — 21st.dev Frosted Glass KPI Strip */}
+          {/* 4 KPI Cards — Ledra + 21st.dev Frosted Glass KPI Strip */}
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
             <KpiCard
-              label="Students analyzed"
+              label={t("kpiAnalyzed")}
               value={overview.screened_students}
-              delta="100% screened"
+              delta={t("kpiScreenedPct")}
               deltaTone="positive"
-              subtitle={`${overview.total_students} total enrolled`}
+              subtitle={`${overview.total_students} ${t("kpiTotalEnrolled")}`}
               icon={<IconUsers size={20} stroke={1.8} />}
               iconBg="var(--acadion-primary)"
               presentationMode={presentationMode}
             />
 
             <KpiCard
-              label="High-risk flagged"
+              label={t("kpiHighRisk")}
               value={overview.high_risk_count}
               delta={`${overview.high_risk_percentage.toFixed(1)}%`}
               deltaTone="negative"
-              subtitle="Threshold ≥ 70% risk"
+              subtitle={t("kpiThreshold")}
               icon={<IconAlertCircle size={20} stroke={1.8} />}
               iconBg="var(--acadion-risk-high)"
               highlightDanger={overview.high_risk_count > 0}
@@ -360,13 +361,13 @@ export default function OverviewPage() {
             />
 
             <KpiCard
-              label="Average cohort risk"
+              label={t("kpiAvgRisk")}
               value={
                 overview.average_cohort_risk !== null
                   ? formatPct(overview.average_cohort_risk, 1)
                   : "—"
               }
-              subtitle={`${overview.medium_risk_count} medium · ${overview.low_risk_count} low`}
+              subtitle={`${overview.medium_risk_count} ${t("mediumRisk")} · ${overview.low_risk_count} ${t("lowRisk")}`}
               icon={<IconActivity size={20} stroke={1.8} />}
               iconBg="var(--acadion-chart-secondary)"
               iconColor="#0B1220"
@@ -375,7 +376,7 @@ export default function OverviewPage() {
             />
 
             <KpiCard
-              label="Active model"
+              label={t("kpiActiveModel")}
               value={overview.active_model.display_name}
               delta="PROD"
               deltaTone="brand"
@@ -394,9 +395,9 @@ export default function OverviewPage() {
           <Grid gutter="md">
             <Grid.Col span={{ base: 12, lg: 4 }}>
               <Card h="100%" className="acadion-hero-card" data-tint="brand">
-                <Title order={2}>Cohort Risk Index</Title>
+                <Title order={2}>{t("cohortRiskIndex")}</Title>
                 <Text fz={12} c="var(--acadion-text-secondary)" mb="md">
-                  Mean predicted dropout probability across screened students
+                  {t("cohortRiskIndexDesc")}
                 </Text>
                 <Group justify="center" py="sm">
                   <RiskGauge
@@ -415,7 +416,7 @@ export default function OverviewPage() {
                     }}
                   >
                     <Text fz={12} c="var(--acadion-text-secondary)">
-                      High-risk tier
+                      {t("highRiskTier")}
                     </Text>
                     <Text fz={22} fw={700} c="var(--acadion-risk-high-text)" className="tabular-nums">
                       {overview.high_risk_count}
@@ -430,7 +431,7 @@ export default function OverviewPage() {
                     }}
                   >
                     <Text fz={12} c="var(--acadion-text-secondary)">
-                      Low-risk tier
+                      {t("lowRiskTier")}
                     </Text>
                     <Text fz={22} fw={700} c="var(--acadion-risk-low-text)" className="tabular-nums">
                       {overview.low_risk_count}
@@ -442,9 +443,9 @@ export default function OverviewPage() {
 
             <Grid.Col span={{ base: 12, lg: 3 }}>
               <Card h="100%">
-                <Title order={2}>Risk distribution</Title>
+                <Title order={2}>{t("riskDistribution")}</Title>
                 <Text fz={12} c="var(--acadion-text-secondary)" mb="md">
-                  Share by risk tier
+                  {t("riskDistributionDesc")}
                 </Text>
                 <Group justify="center" my="md">
                   <DonutChart
@@ -486,9 +487,9 @@ export default function OverviewPage() {
 
             <Grid.Col span={{ base: 12, lg: 5 }}>
               <Card h="100%">
-                <Title order={2}>Risk by course</Title>
+                <Title order={2}>{t("riskByCourse")}</Title>
                 <Text fz={12} c="var(--acadion-text-secondary)" mb="md">
-                  Top degree programs ranked by average predicted dropout probability
+                  {t("riskByCourseDesc")}
                 </Text>
                 {courseBarData.length === 0 ? (
                   <Text fz={13} c="var(--acadion-text-secondary)" py="xl" ta="center">
@@ -515,9 +516,9 @@ export default function OverviewPage() {
 
           {/* Top Dropout Drivers */}
           <Card>
-            <Title order={2}>Top dropout drivers</Title>
+            <Title order={2}>{t("topDrivers")}</Title>
             <Text fz={12} c="var(--acadion-text-secondary)" mb="md">
-              Most frequent risk indicators observed across screened students in this selection
+              {t("topDriversDesc")}
             </Text>
             {overview.top_drivers.length === 0 ? (
               <Text fz={13} c="var(--acadion-text-secondary)">
@@ -547,9 +548,9 @@ export default function OverviewPage() {
             <Box p="md" style={{ borderBottom: "1px solid var(--acadion-border)" }}>
               <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm" mb="sm">
                 <Box>
-                  <Title order={2}>Needs attention this week</Title>
+                  <Title order={2}>{t("needsAttention")}</Title>
                   <Text fz={12} c="var(--acadion-text-secondary)">
-                    Prioritized student roster sorted by predicted dropout risk
+                    {t("needsAttentionDesc")}
                   </Text>
                 </Box>
 
@@ -604,16 +605,16 @@ export default function OverviewPage() {
                 >
                   <Group gap={6}>
                     <Chip value="all" size="xs" variant="light">
-                      All tiers
+                      {t("allTiers")}
                     </Chip>
                     <Chip value="high" size="xs" color="red" variant="light">
-                      High risk
+                      {t("highRisk")}
                     </Chip>
                     <Chip value="medium" size="xs" color="yellow" variant="light">
-                      Medium risk
+                      {t("mediumRisk")}
                     </Chip>
                     <Chip value="low" size="xs" color="green" variant="light">
-                      Low risk
+                      {t("lowRisk")}
                     </Chip>
                   </Group>
                 </Chip.Group>
@@ -813,26 +814,26 @@ export default function OverviewPage() {
                           leftSection={<IconFileText size={14} />}
                           onClick={() => setReportStudentId(st.id)}
                         >
-                          Preview report
+                          {t("previewReport")}
                         </Menu.Item>
                         <Menu.Item
                           leftSection={<IconPrinter size={14} />}
                           onClick={() => router.push(`/students/${st.id}/report`)}
                         >
-                          Full report (PDF)
+                          {t("fullReportPdf")}
                         </Menu.Item>
                         <Menu.Item
                           leftSection={<IconArrowRight size={14} />}
                           onClick={() => router.push(`/students/${st.id}`)}
                         >
-                          Inspect student
+                          {t("inspectStudent")}
                         </Menu.Item>
                         {canWrite && !st.active_case_id && (
                           <Menu.Item
                             leftSection={<IconBriefcase size={14} />}
                             onClick={() => handleOpenCase(st.id)}
                           >
-                            Open case
+                            {t("openCase")}
                           </Menu.Item>
                         )}
                       </Menu.Dropdown>

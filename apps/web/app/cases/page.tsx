@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   Alert,
@@ -26,13 +27,14 @@ import {
   IconBriefcase,
   IconCalendar,
   IconGripVertical,
+  IconPrinter,
   IconRefresh,
 } from "@tabler/icons-react";
 import { apiRequest } from "@/lib/api";
 import { getCourseLabel } from "@/lib/labels";
 import { formatPct, maskStudentId } from "@/lib/risk";
 import { AppShell } from "@/components/layout/app-shell";
-import { useAuth, useUiPrefs } from "@/components/providers";
+import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
 import { PageHeader } from "@/components/acadion/page-header";
 import { CaseStatusPill } from "@/components/acadion/case-status-pill";
 import { InterventionTag } from "@/components/acadion/intervention-tag";
@@ -45,6 +47,7 @@ const COLUMNS: CaseStatus[] = ["new", "contacted", "in_progress", "resolved", "d
 export default function CasesPage() {
   const { user } = useAuth();
   const { demoMode, maskIds } = useUiPrefs();
+  const { t } = useI18n();
 
   const [view, setView] = React.useState<"kanban" | "table">("kanban");
   const [assigneeFilter, setAssigneeFilter] = React.useState("");
@@ -102,8 +105,8 @@ export default function CasesPage() {
               value={view}
               onChange={(v) => setView(v as "kanban" | "table")}
               data={[
-                { label: "Kanban", value: "kanban" },
-                { label: "Table", value: "table" },
+                { label: t("kanbanView"), value: "kanban" },
+                { label: t("tableView"), value: "table" },
               ]}
             />
           </>
@@ -224,6 +227,19 @@ export default function CasesPage() {
                           </Badge>
                         )}
                       </Group>
+
+                      <Button
+                        component={Link}
+                        href={`/students/${c.student_id}/report`}
+                        size="compact-xs"
+                        variant="light"
+                        fullWidth
+                        mt="xs"
+                        leftSection={<IconPrinter size={12} />}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {t("downloadCasePdf")}
+                      </Button>
                     </Card>
                   ))}
                 </Stack>
@@ -305,6 +321,24 @@ export default function CasesPage() {
                       <Text fz={12}>—</Text>
                     )}
                   </Group>
+                ),
+              },
+              {
+                accessor: "report",
+                title: "Report",
+                textAlign: "right",
+                width: 155,
+                render: (c) => (
+                  <Button
+                    component={Link}
+                    href={`/students/${c.student_id}/report`}
+                    size="compact-xs"
+                    variant="light"
+                    leftSection={<IconPrinter size={12} />}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {t("downloadCasePdf")}
+                  </Button>
                 ),
               },
             ]}

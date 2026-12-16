@@ -23,12 +23,15 @@ import { notifications } from "@mantine/notifications";
 import {
   IconAlertCircle,
   IconExternalLink,
+  IconFileText,
   IconMessagePlus,
+  IconPrinter,
 } from "@tabler/icons-react";
 import { apiRequest, ApiError } from "@/lib/api";
 import { CASE_STATUS_LABELS, getCourseLabel } from "@/lib/labels";
 import { formatPct, maskStudentId } from "@/lib/risk";
-import { useAuth, useUiPrefs } from "@/components/providers";
+import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
+import { CASE_STATUS_AR } from "@/lib/i18n";
 import { CaseStatusPill } from "@/components/acadion/case-status-pill";
 import { InterventionTag } from "@/components/acadion/intervention-tag";
 import { RiskBadge } from "@/components/acadion/risk-badge";
@@ -51,8 +54,18 @@ interface CaseDrawerProps {
 export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps) {
   const { user } = useAuth();
   const { maskIds } = useUiPrefs();
+  const { locale, t } = useI18n();
   const queryClient = useQueryClient();
   const canWrite = user?.role === "admin" || user?.role === "advisor";
+
+  const statusOptions = React.useMemo(
+    () =>
+      STATUS_OPTIONS.map((opt) => ({
+        value: opt.value,
+        label: locale === "ar" ? CASE_STATUS_AR[opt.value] ?? opt.label : opt.label,
+      })),
+    [locale]
+  );
 
   const [noteBody, setNoteBody] = React.useState("");
   const [savingNote, setSavingNote] = React.useState(false);
@@ -163,7 +176,7 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
                 variant="light"
                 leftSection={<IconAlertCircle size={12} />}
               >
-                Overdue
+                {t("overdueBadge")}
               </Badge>
             )}
           </Group>
@@ -180,13 +193,36 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
         </Stack>
       ) : (
         <Stack gap="lg" pt="sm">
+          {/* Full Case & Improvement Report (PDF) Action Strip */}
+          <Group gap="xs" wrap="wrap">
+            <Button
+              component={Link}
+              href={`/students/${detail.student_id}/report?autoprint=1`}
+              size="sm"
+              leftSection={<IconPrinter size={15} />}
+              style={{ flex: 1 }}
+            >
+              {t("downloadCasePdf")}
+            </Button>
+            <Button
+              component={Link}
+              href={`/students/${detail.student_id}/report`}
+              size="sm"
+              variant="default"
+              leftSection={<IconFileText size={15} />}
+              style={{ flex: 1 }}
+            >
+              {t("caseReportPdf")}
+            </Button>
+          </Group>
+
           {/* Student & Risk Summary */}
           <Box
             p="md"
             style={{
-              borderRadius: 8,
-              backgroundColor: "var(--acadion-canvas)",
-              border: "1px solid var(--acadion-border)",
+              borderRadius: 10,
+              backgroundColor: "rgba(255, 255, 255, 0.03)",
+              border: "1px solid var(--card-border-gloss)",
             }}
           >
             <Group justify="space-between" align="flex-start">
@@ -203,7 +239,7 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
                   mt={4}
                   rightSection={<IconExternalLink size={12} />}
                 >
-                  Open full student record
+                  {t("openStudentRecord")}
                 </Button>
               </Box>
               {detail.current_risk_level && <RiskBadge level={detail.current_risk_level} size="sm" />}
@@ -214,7 +250,7 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
             <SimpleGrid cols={2}>
               <Box>
                 <Text fz={11} tt="uppercase" c="var(--acadion-text-secondary)">
-                  Risk at creation
+                  {t("riskAtCreation")}
                 </Text>
                 <Text fz={18} fw={600} className="tabular-nums">
                   {detail.risk_at_creation !== null ? formatPct(detail.risk_at_creation, 1) : "—"}
@@ -222,7 +258,7 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
               </Box>
               <Box>
                 <Text fz={11} tt="uppercase" c="var(--acadion-text-secondary)">
-                  Current risk
+                  {t("currentRisk")}
                 </Text>
                 <Text fz={18} fw={600} className="tabular-nums">
                   {detail.current_risk !== null ? formatPct(detail.current_risk, 1) : "—"}
@@ -234,17 +270,17 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
           {/* Controls */}
           <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
             <Select
-              label="Status"
+              label={t("statusLabel")}
               allowDeselect={false}
               disabled={!canWrite || updating}
-              data={STATUS_OPTIONS}
+              data={statusOptions}
               value={detail.status}
               onChange={(v) => {
                 if (v) void handleStatusChange(v as CaseStatus);
               }}
             />
             <Select
-              label="Assignee"
+              label={t("assigneeLabel")}
               allowDeselect={false}
               disabled={!canWrite || updating}
               data={assigneeData}
@@ -252,7 +288,7 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
               onChange={(v) => void handleFieldPatch({ assignee_id: v || null })}
             />
             <TextInput
-              label="Due date"
+              label={t("dueDateLabel")}
               type="date"
               disabled={!canWrite || updating}
               value={detail.due_date ?? ""}
@@ -264,7 +300,7 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
           {detail.recommended_interventions.length > 0 && (
             <Box>
               <Text fz={12} fw={600} tt="uppercase" c="var(--acadion-text-secondary)" mb={6}>
-                Recommended interventions
+                {t("recommendedInterventions")}
               </Text>
               <Group gap="xs">
                 {detail.recommended_interventions.map((cat) => (
@@ -277,12 +313,12 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
           {/* Notes */}
           <Stack gap="sm">
             <Text fz={12} fw={600} tt="uppercase" c="var(--acadion-text-secondary)">
-              Advisor notes ({detail.notes.length})
+              {t("advisorNotes")} ({detail.notes.length})
             </Text>
 
             {detail.notes.length === 0 ? (
               <Text fz={13} c="var(--acadion-text-secondary)">
-                No notes recorded yet.
+                {t("noNotesYet")}
               </Text>
             ) : (
               detail.notes.map((n) => (

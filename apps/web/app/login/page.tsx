@@ -23,16 +23,18 @@ import {
   IconArrowRight,
   IconChartDots3,
   IconFileAnalytics,
+  IconLanguage,
   IconLock,
   IconMail,
   IconShieldCheck,
 } from "@tabler/icons-react";
 import { ApiError } from "@/lib/api";
-import { useAuth } from "@/components/providers";
+import { useAuth, useI18n } from "@/components/providers";
 
 export default function LoginPage() {
   const router = useRouter();
   const { user, login } = useAuth();
+  const { locale, setLocale, t } = useI18n();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -67,10 +69,24 @@ export default function LoginPage() {
       mih="100vh"
       style={{
         display: "flex",
-        alignItems: "center",
+        flexDirection: "column",
+        justifyContent: "center",
         paddingBlock: 32,
+        position: "relative",
       }}
     >
+      {/* Top-end language switch */}
+      <Box style={{ position: "absolute", top: 20, insetInlineEnd: 24 }}>
+        <Button
+          variant="default"
+          size="xs"
+          leftSection={<IconLanguage size={14} stroke={1.8} />}
+          onClick={() => setLocale(locale === "en" ? "ar" : "en")}
+        >
+          {locale === "en" ? "العربية" : "English"}
+        </Button>
+      </Box>
+
       <Container size="xl" w="100%">
         <Grid gutter={40} align="center">
           {/* Left Showcase Column */}
@@ -110,7 +126,7 @@ export default function LoginPage() {
                     ACADION
                   </Text>
                   <Text fz={12} c="var(--acadion-text-secondary)">
-                    Academic Advising Early-Warning Platform
+                    {t("brandSubtitle")}
                   </Text>
                 </Box>
               </Group>
@@ -123,23 +139,22 @@ export default function LoginPage() {
                   mb="sm"
                   style={{ textTransform: "none", fontWeight: 600 }}
                 >
-                  First-Year Retention Analytics · Verified ML Pipeline
+                  {t("loginBadge")}
                 </Badge>
                 <Title
                   order={1}
                   fz={{ base: 32, sm: 42 }}
                   fw={800}
-                  lh={1.12}
+                  lh={1.18}
                   style={{
                     fontFamily: "var(--font-display), var(--font-inter), sans-serif",
                     letterSpacing: "-0.03em",
                   }}
                 >
-                  Identify at-risk students early and guide every intervention.
+                  {t("loginHero")}
                 </Title>
-                <Text fz={16} lh={1.6} c="var(--acadion-text-secondary)" mt="md" maw={500}>
-                  Screen entire first-year cohorts, compare 4 calibrated retention models, simulate
-                  what-if improvements, and export printable advisor briefings.
+                <Text fz={16} lh={1.65} c="var(--acadion-text-secondary)" mt="md" maw={500}>
+                  {t("loginSubtitle")}
                 </Text>
               </Box>
 
@@ -156,7 +171,7 @@ export default function LoginPage() {
                       89.5%
                     </Text>
                     <Text fz={12} c="var(--acadion-text-secondary)">
-                      LightGBM accuracy · 0.939 ROC-AUC
+                      {t("loginCard1Desc")}
                     </Text>
                   </Stack>
                 </Card>
@@ -173,7 +188,7 @@ export default function LoginPage() {
                       36 → 62
                     </Text>
                     <Text fz={12} c="var(--acadion-text-secondary)">
-                      Leakage-free engineered features
+                      {t("loginCard2Desc")}
                     </Text>
                   </Stack>
                 </Card>
@@ -190,7 +205,7 @@ export default function LoginPage() {
                       A4 PDF
                     </Text>
                     <Text fz={12} c="var(--acadion-text-secondary)">
-                      Shareable warning &amp; action reports
+                      {t("loginCard3Desc")}
                     </Text>
                   </Stack>
                 </Card>
@@ -212,10 +227,10 @@ export default function LoginPage() {
                       letterSpacing: "-0.02em",
                     }}
                   >
-                    Sign in to ACADION
+                    {t("loginTitle")}
                   </Title>
                   <Text fz={14} c="var(--acadion-text-secondary)" mt={4}>
-                    Use your university advisor or administrator credentials.
+                    {t("loginDesc")}
                   </Text>
                 </Box>
 
@@ -229,7 +244,7 @@ export default function LoginPage() {
 
                     <TextInput
                       size="md"
-                      label="Institutional email"
+                      label={t("emailLabel")}
                       placeholder="advisor1@acadion.edu"
                       type="email"
                       autoComplete="email"
@@ -241,8 +256,8 @@ export default function LoginPage() {
 
                     <PasswordInput
                       size="md"
-                      label="Password"
-                      placeholder="Enter your password"
+                      label={t("passwordLabel")}
+                      placeholder={t("passwordPlaceholder")}
                       autoComplete="current-password"
                       leftSection={<IconLock size={17} stroke={1.7} />}
                       required
@@ -258,7 +273,7 @@ export default function LoginPage() {
                       mt="xs"
                       rightSection={<IconArrowRight size={17} />}
                     >
-                      Sign in to workspace
+                      {t("signInBtn")}
                     </Button>
                   </Stack>
                 </form>
@@ -266,7 +281,7 @@ export default function LoginPage() {
                 <Box pt="xs" style={{ borderTop: "1px solid var(--card-border-gloss)" }}>
                   <Group justify="space-between" align="center" wrap="wrap" gap="xs">
                     <Text fz={12} c="var(--acadion-text-secondary)">
-                      Quick-fill demo account:
+                      {t("quickFill")}
                     </Text>
                     <Group gap={6}>
                       <Button
@@ -307,7 +322,7 @@ export default function LoginPage() {
                 </Box>
 
                 <Text fz={12} c="var(--acadion-text-secondary)" ta="center">
-                  Predictions support advisor judgment and never trigger automatic penalties.
+                  {t("responsibleDisclaimer")}
                 </Text>
               </Stack>
             </Card>
