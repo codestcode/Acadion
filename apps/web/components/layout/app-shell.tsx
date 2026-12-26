@@ -11,13 +11,14 @@ import {
   Avatar,
   Badge,
   Box,
+  Breadcrumbs,
   Burger,
   Button,
   Divider,
-  Drawer,
   Group,
   Kbd,
   Menu,
+  ScrollArea,
   Select,
   Stack,
   Switch,
@@ -34,7 +35,10 @@ import {
   IconAlertCircle,
   IconBriefcase,
   IconChartBar,
+  IconChevronLeft,
+  IconChevronRight,
   IconDatabase,
+  IconDotsVertical,
   IconEyeOff,
   IconFolders,
   IconInfoCircle,
@@ -63,16 +67,50 @@ interface NavItem {
   adminOnly?: boolean;
 }
 
-const PRIMARY_NAV: NavItem[] = [
-  { labelKey: "navOverview", href: "/", icon: IconLayoutDashboard },
-  { labelKey: "navPredict", href: "/predict", icon: IconUserCheck },
-  { labelKey: "navBatch", href: "/batch", icon: IconUpload },
-  { labelKey: "navCohorts", href: "/cohorts", icon: IconFolders },
-  { labelKey: "navCases", href: "/cases", icon: IconBriefcase },
-  { labelKey: "navModels", href: "/models", icon: IconChartBar },
-  { labelKey: "navAdmin", href: "/admin", icon: IconShield, adminOnly: true },
-  { labelKey: "navAbout", href: "/about", icon: IconInfoCircle },
+interface NavGroup {
+  headingKey: TranslationKey;
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    headingKey: "navMonitor",
+    items: [
+      { labelKey: "navOverview", href: "/", icon: IconLayoutDashboard },
+      { labelKey: "navCohorts", href: "/cohorts", icon: IconFolders },
+      { labelKey: "navBatch", href: "/batch", icon: IconUpload },
+    ],
+  },
+  {
+    headingKey: "navAct",
+    items: [
+      { labelKey: "navPredict", href: "/predict", icon: IconUserCheck },
+      { labelKey: "navCases", href: "/cases", icon: IconBriefcase },
+    ],
+  },
+  {
+    headingKey: "navInsight",
+    items: [{ labelKey: "navModels", href: "/models", icon: IconChartBar }],
+  },
+  {
+    headingKey: "navSystem",
+    items: [
+      { labelKey: "navAdmin", href: "/admin", icon: IconShield, adminOnly: true },
+      { labelKey: "navAbout", href: "/about", icon: IconInfoCircle },
+    ],
+  },
 ];
+
+const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
+  "/": "navOverview",
+  "/cohorts": "navCohorts",
+  "/batch": "navBatch",
+  "/predict": "navPredict",
+  "/cases": "navCases",
+  "/models": "navModels",
+  "/admin": "navAdmin",
+  "/about": "navAbout",
+};
 
 const MODEL_SELECT_DATA = [
   {
@@ -134,6 +172,8 @@ export function AppShell({
     setPresentationMode,
     maskIds,
     setMaskIds,
+    sidebarCollapsed,
+    setSidebarCollapsed,
   } = useUiPrefs();
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme("dark", { getInitialValueInEffect: true });
@@ -158,25 +198,31 @@ export function AppShell({
       ? "offline"
       : "online";
 
-  const visibleNav = React.useMemo(
-    () => PRIMARY_NAV.filter((item) => !item.adminOnly || user?.role === "admin"),
-    [user?.role]
-  );
-
-  const spotlightActions: SpotlightActionData[] = React.useMemo(
-    () =>
-      visibleNav.map((item) => {
+  const spotlightActions: SpotlightActionData[] = React.useMemo(() => {
+    const items: SpotlightActionData[] = [];
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        if (item.adminOnly && user?.role !== "admin") continue;
         const Icon = item.icon;
-        return {
+        items.push({
           id: item.href,
           label: t(item.labelKey),
           description: t(item.labelKey),
           leftSection: <Icon size={16} stroke={1.7} />,
           onClick: () => router.push(item.href),
-        };
-      }),
-    [visibleNav, router, t]
-  );
+        });
+      }
+    }
+    return items;
+  }, [router, user?.role, t]);
+
+  const breadcrumbTitle = pathname.endsWith("/report")
+    ? t("studentReport")
+    : pathname.startsWith("/students/")
+      ? t("studentDetail")
+      : ROUTE_TITLE_KEYS[pathname]
+        ? t(ROUTE_TITLE_KEYS[pathname])
+        : "ACADION";
 
   const handleLogout = async () => {
     await logout();
@@ -203,103 +249,58 @@ export function AppShell({
         }}
       />
 
-      {/* Mobile Navigation Drawer */}
-      <Drawer
-        opened={mobileOpened}
-        onClose={closeMobile}
-        size="xs"
-        title={
-          <Group gap="xs">
-            <AcadionLogoMark />
-            <Text fz={16} fw={800} style={{ letterSpacing: "-0.03em" }}>
-              ACADION
-            </Text>
-          </Group>
-        }
+      <MantineAppShell
+        header={{ height: 58 }}
+        navbar={{
+          width: sidebarCollapsed ? 68 : 248,
+          breakpoint: "md",
+          collapsed: { mobile: !mobileOpened },
+        }}
+        padding={0}
+        styles={{
+          navbar: {
+            backgroundColor: "var(--acadion-sidebar-bg)",
+            borderInlineEnd: "1px solid var(--acadion-sidebar-border)",
+            transition: "width 180ms ease",
+          },
+        }}
       >
-        <Stack gap={4} mt="sm">
-          {visibleNav.map((item) => {
-            const Icon = item.icon;
-            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={closeMobile}
-                data-active={active ? "true" : "false"}
-                className="hd-nav-tab"
-                style={{ width: "100%", height: 42, justifyContent: "flex-start" }}
-              >
-                <Icon size={18} stroke={1.8} />
-                <span>{t(item.labelKey)}</span>
-              </Link>
-            );
-          })}
-        </Stack>
-      </Drawer>
-
-      <MantineAppShell header={{ height: 64 }} padding={0}>
-        {/* Halden Sticky Top Bar (64px) */}
+        {/* Top Bar (58px Halden Frosted Bar) */}
         <MantineAppShell.Header>
-          <Box
-            h="100%"
-            maw={1520}
-            mx="auto"
-            px={{ base: "md", lg: "lg" }}
-            style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}
-          >
-            {/* Left: Mobile Burger + Brand + Halden Horizontal Pill Nav */}
-            <Group gap="md" wrap="nowrap" style={{ minWidth: 0 }}>
+          <Group h="100%" px="md" justify="space-between" wrap="nowrap" gap="sm">
+            <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
               <Burger
                 opened={mobileOpened}
                 onClick={toggleMobile}
-                hiddenFrom="lg"
+                hiddenFrom="md"
                 size="sm"
                 aria-label="Toggle navigation menu"
               />
 
-              <Link
-                href="/"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 9,
-                  textDecoration: "none",
-                  color: "var(--acadion-text)",
-                  flexShrink: 0,
+              <Breadcrumbs
+                separator="/"
+                styles={{
+                  separator: { color: "var(--acadion-text-secondary)", fontSize: 12 },
                 }}
               >
-                <AcadionLogoMark />
-                <Text fz={18} fw={800} style={{ letterSpacing: "-0.04em" }}>
+                <Text
+                  component={Link}
+                  href="/"
+                  fz={13}
+                  fw={600}
+                  c="var(--acadion-text-secondary)"
+                  style={{ textDecoration: "none" }}
+                >
                   ACADION
                 </Text>
-              </Link>
+                <Text fz={13} fw={700} c="var(--acadion-text)">
+                  {breadcrumbTitle}
+                </Text>
+              </Breadcrumbs>
 
-              <Group gap={2} wrap="nowrap" visibleFrom="lg" ml={6}>
-                {visibleNav.map((item) => {
-                  const Icon = item.icon;
-                  const active =
-                    item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      data-active={active ? "true" : "false"}
-                      className="hd-nav-tab"
-                    >
-                      <Icon size={16} stroke={1.8} />
-                      <span>{t(item.labelKey)}</span>
-                    </Link>
-                  );
-                })}
-              </Group>
-            </Group>
-
-            {/* Right: Search, Demo Pill, Model Selector, API Status, Language, Theme, View, User */}
-            <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
               <UnstyledButton
                 onClick={() => spotlight.open()}
-                visibleFrom="xl"
+                visibleFrom="sm"
                 className="acadion-search-pill"
                 aria-label="Open command search"
               >
@@ -328,12 +329,14 @@ export function AppShell({
                   {t("demoBadge")}
                 </Badge>
               )}
+            </Group>
 
+            <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
               <Select
                 aria-label="Active prediction model"
                 size="xs"
-                w={188}
-                visibleFrom="md"
+                w={196}
+                visibleFrom="sm"
                 allowDeselect={false}
                 data={MODEL_SELECT_DATA}
                 value={activeModel}
@@ -342,55 +345,45 @@ export function AppShell({
                 }}
               />
 
-              <Tooltip
-                label={
-                  apiState === "online"
-                    ? t("apiOnline")
-                    : apiState === "waking"
-                      ? t("apiWaking")
-                      : t("apiOffline")
+              <Badge
+                component={Link}
+                href="/about"
+                size="sm"
+                variant="light"
+                visibleFrom="sm"
+                style={{ cursor: "pointer", textDecoration: "none" }}
+                leftSection={
+                  <Box
+                    w={7}
+                    h={7}
+                    style={{
+                      borderRadius: "50%",
+                      backgroundColor:
+                        apiState === "online"
+                          ? "var(--acadion-risk-low)"
+                          : apiState === "waking"
+                            ? "var(--acadion-risk-medium)"
+                            : "var(--acadion-risk-high)",
+                    }}
+                  />
                 }
+                styles={{
+                  root: {
+                    backgroundColor: "var(--acadion-surface)",
+                    color: "var(--acadion-text)",
+                    border: "1px solid var(--acadion-border)",
+                    textTransform: "none",
+                    fontWeight: 600,
+                    height: 32,
+                  },
+                }}
               >
-                <Badge
-                  component={Link}
-                  href="/about"
-                  size="sm"
-                  variant="light"
-                  visibleFrom="sm"
-                  style={{ cursor: "pointer", textDecoration: "none" }}
-                  leftSection={
-                    <Box
-                      w={7}
-                      h={7}
-                      style={{
-                        borderRadius: "50%",
-                        backgroundColor:
-                          apiState === "online"
-                            ? "var(--acadion-risk-low)"
-                            : apiState === "waking"
-                              ? "var(--acadion-risk-medium)"
-                              : "var(--acadion-risk-high)",
-                      }}
-                    />
-                  }
-                  styles={{
-                    root: {
-                      backgroundColor: "var(--acadion-surface)",
-                      color: "var(--acadion-text)",
-                      border: "1px solid var(--acadion-border)",
-                      textTransform: "none",
-                      fontWeight: 600,
-                      height: 32,
-                    },
-                  }}
-                >
-                  {apiState === "online"
-                    ? t("apiOnline")
-                    : apiState === "waking"
-                      ? t("apiWaking")
-                      : t("apiOffline")}
-                </Badge>
-              </Tooltip>
+                {apiState === "online"
+                  ? t("apiOnline")
+                  : apiState === "waking"
+                    ? t("apiWaking")
+                    : t("apiOffline")}
+              </Badge>
 
               <Tooltip label={locale === "en" ? "التبديل إلى العربية" : "Switch to English"}>
                 <Button
@@ -479,13 +472,175 @@ export function AppShell({
                   </Stack>
                 </Menu.Dropdown>
               </Menu>
+            </Group>
+          </Group>
+        </MantineAppShell.Header>
 
-              {user && (
-                <Menu position="bottom-end" width={210}>
-                  <Menu.Target>
-                    <UnstyledButton aria-label="Account menu" ml={2}>
+        {/* Halden Petrol Collapsible Left Sidebar */}
+        <MantineAppShell.Navbar p={0} style={{ display: "flex", flexDirection: "column" }}>
+          <Box
+            h={58}
+            px={sidebarCollapsed ? 12 : 16}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: sidebarCollapsed ? "center" : "space-between",
+              borderBottom: "1px solid var(--acadion-sidebar-border)",
+              flexShrink: 0,
+            }}
+          >
+            <Link
+              href="/"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                textDecoration: "none",
+                color: "#EEF7F7",
+              }}
+            >
+              <AcadionLogoMark />
+              {!sidebarCollapsed && (
+                <Text fz={17} fw={800} c="#EEF7F7" style={{ letterSpacing: "-0.03em" }}>
+                  ACADION
+                </Text>
+              )}
+            </Link>
+
+            {!sidebarCollapsed && (
+              <Tooltip label="Collapse sidebar" position="right">
+                <ActionIcon
+                  variant="subtle"
+                  size="sm"
+                  visibleFrom="md"
+                  aria-label="Collapse sidebar"
+                  onClick={() => setSidebarCollapsed(true)}
+                  styles={{ root: { color: "var(--acadion-sidebar-text-muted)" } }}
+                >
+                  <IconChevronLeft size={16} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+          </Box>
+
+          <ScrollArea flex={1} px={sidebarCollapsed ? 8 : 12} py="sm">
+            <Stack gap="md">
+              {NAV_GROUPS.map((group) => {
+                const visibleItems = group.items.filter(
+                  (item) => !item.adminOnly || user?.role === "admin"
+                );
+                if (visibleItems.length === 0) return null;
+
+                return (
+                  <Box key={group.headingKey}>
+                    {!sidebarCollapsed && (
+                      <Text
+                        fz={11}
+                        fw={700}
+                        tt="uppercase"
+                        c="var(--acadion-sidebar-text-muted)"
+                        px={10}
+                        mb={6}
+                        style={{ letterSpacing: "0.08em" }}
+                      >
+                        {t(group.headingKey)}
+                      </Text>
+                    )}
+                    <Stack gap={3}>
+                      {visibleItems.map((item) => {
+                        const Icon = item.icon;
+                        const labelText = t(item.labelKey);
+                        const active =
+                          item.href === "/"
+                            ? pathname === "/"
+                            : pathname.startsWith(item.href);
+
+                        const linkNode = (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={closeMobile}
+                            data-active={active ? "true" : "false"}
+                            className="hd-nav-tab"
+                            style={{
+                              width: "100%",
+                              height: 38,
+                              justifyContent: sidebarCollapsed ? "center" : "flex-start",
+                              padding: sidebarCollapsed ? "0" : "0 11px",
+                              color: active ? "#EEF7F7" : "var(--acadion-sidebar-text)",
+                              backgroundColor: active
+                                ? "var(--acadion-sidebar-active-bg)"
+                                : "transparent",
+                              boxShadow: active
+                                ? "inset 0 0 0 1px rgba(85, 180, 188, 0.28)"
+                                : "none",
+                            }}
+                          >
+                            <Icon
+                              size={17}
+                              stroke={1.8}
+                              color={active ? "var(--hd-a400)" : undefined}
+                            />
+                            {!sidebarCollapsed && <span>{labelText}</span>}
+                          </Link>
+                        );
+
+                        return sidebarCollapsed ? (
+                          <Tooltip key={item.href} label={labelText} position="right">
+                            {linkNode}
+                          </Tooltip>
+                        ) : (
+                          linkNode
+                        );
+                      })}
+                    </Stack>
+                  </Box>
+                );
+              })}
+            </Stack>
+          </ScrollArea>
+
+          {sidebarCollapsed && (
+            <Box
+              px={8}
+              pb={8}
+              visibleFrom="md"
+              style={{ display: "flex", justifyContent: "center" }}
+            >
+              <Tooltip label="Expand sidebar" position="right">
+                <ActionIcon
+                  variant="subtle"
+                  size="md"
+                  aria-label="Expand sidebar"
+                  onClick={() => setSidebarCollapsed(false)}
+                  styles={{ root: { color: "var(--acadion-sidebar-text-muted)" } }}
+                >
+                  <IconChevronRight size={16} />
+                </ActionIcon>
+              </Tooltip>
+            </Box>
+          )}
+
+          {/* User Card Pinned to Bottom */}
+          <Divider color="var(--acadion-sidebar-border)" />
+          <Box p={sidebarCollapsed ? 8 : 12}>
+            {user ? (
+              <Menu position="top-end" width={200}>
+                <Menu.Target>
+                  <UnstyledButton
+                    w="100%"
+                    p={6}
+                    style={{
+                      borderRadius: 10,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: sidebarCollapsed ? "center" : "space-between",
+                      gap: 8,
+                    }}
+                  >
+                    <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
                       <Avatar
-                        size={34}
+                        size={32}
                         radius="xl"
                         styles={{
                           placeholder: {
@@ -498,40 +653,49 @@ export function AppShell({
                       >
                         {userInitials}
                       </Avatar>
-                    </UnstyledButton>
-                  </Menu.Target>
-                  <Menu.Dropdown>
-                    <Menu.Label>
-                      <Text fz={13} fw={700} c="var(--acadion-text)">
-                        {user.name}
-                      </Text>
-                      <Text fz={11} c="var(--acadion-text-secondary)" tt="capitalize">
-                        {user.role} · {user.email}
-                      </Text>
-                    </Menu.Label>
-                    <Divider my={4} />
-                    <Menu.Item
-                      color="red"
-                      leftSection={<IconLogout size={15} />}
-                      onClick={handleLogout}
-                    >
-                      {t("signOut")}
-                    </Menu.Item>
-                  </Menu.Dropdown>
-                </Menu>
-              )}
-            </Group>
+                      {!sidebarCollapsed && (
+                        <Box style={{ minWidth: 0 }}>
+                          <Text fz={13} fw={600} c="#EEF7F7" truncate>
+                            {user.name}
+                          </Text>
+                          <Text
+                            fz={11}
+                            c="var(--acadion-sidebar-text-muted)"
+                            tt="capitalize"
+                            truncate
+                          >
+                            {user.role}
+                          </Text>
+                        </Box>
+                      )}
+                    </Group>
+                    {!sidebarCollapsed && (
+                      <IconDotsVertical
+                        size={15}
+                        color="var(--acadion-sidebar-text-muted)"
+                        style={{ flexShrink: 0 }}
+                      />
+                    )}
+                  </UnstyledButton>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Label>{user.email}</Menu.Label>
+                  <Menu.Item
+                    color="red"
+                    leftSection={<IconLogout size={15} />}
+                    onClick={handleLogout}
+                  >
+                    {t("signOut")}
+                  </Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
+            ) : null}
           </Box>
-        </MantineAppShell.Header>
+        </MantineAppShell.Navbar>
 
         {/* Main Workspace Canvas */}
         <MantineAppShell.Main>
-          <Box
-            maw={1520}
-            mx="auto"
-            px={{ base: "md", lg: "lg" }}
-            py={{ base: "md", lg: 24 }}
-          >
+          <Box maw={1480} mx="auto" px={{ base: "md", lg: 24 }} py={{ base: "md", lg: 24 }}>
             {apiState === "offline" && (
               <Alert
                 color="red"

@@ -551,7 +551,7 @@ export default function PredictStudentPage() {
                   </Badge>
                 </Group>
 
-                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+                <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="md">
                   <Controller
                     control={form.control}
                     name="age_at_enrollment"
@@ -755,7 +755,7 @@ export default function PredictStudentPage() {
                   </Badge>
                 </Group>
 
-                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+                <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="md">
                   <Controller
                     control={form.control}
                     name="course"
@@ -1060,7 +1060,7 @@ export default function PredictStudentPage() {
                     Pass rate: {formatPct(sem2Pass, 1)}
                   </Text>
                 </Group>
-                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+                <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="md">
                   <Controller
                     control={form.control}
                     name="cu_2nd_sem_enrolled"
@@ -1300,7 +1300,7 @@ export default function PredictStudentPage() {
           </form>
         </Grid.Col>
 
-        {/* Right Column (4/12 on 1440, 5/12 on 1024): Sticky Result Panel (Empty / Loading / Result) */}
+        {/* Right Column (4/12 on 1440, 5/12 on 1024): Full-Height Sticky Result Panel (never clips data) */}
         <Grid.Col span={{ base: 12, md: 5, lg: 4 }}>
           <Stack
             ref={resultScrollRef}
@@ -1308,9 +1308,6 @@ export default function PredictStudentPage() {
             style={{
               position: "sticky",
               top: 72,
-              maxHeight: "calc(100vh - 88px)",
-              overflowY: "auto",
-              paddingRight: 2,
             }}
           >
             {/* State 1: Loading */}
