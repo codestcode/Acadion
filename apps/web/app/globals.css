@@ -28,241 +28,236 @@ html[dir="rtl"] .mantine-Badge-root {
   letter-spacing: 0 !important;
 }
 
-/* 21st.dev Glassy Dashboard + App Dashboard Shell multi-layer frost tokens */
+/* Halden Petrol + Warm-Neutral Design System Tokens */
 :root {
-  --gd-frost: 16px;
-  --gd-rim: rgba(15, 23, 42, 0.09);
-  --gd-edge-light: rgba(255, 255, 255, 0.94);
-  --gd-edge-shade: rgba(15, 23, 42, 0.06);
-  --gd-gloss: rgba(255, 255, 255, 0.72);
-  --gd-gloss-tail: rgba(255, 255, 255, 0.28);
-  --surface-glass-bg: rgba(255, 255, 255, 0.78);
-  --surface-gloss: linear-gradient(
-      155deg,
-      var(--gd-gloss),
-      transparent 30% 74%,
-      var(--gd-gloss-tail)
-    ),
-    var(--surface-glass-bg);
-  --header-glass-bg: rgba(255, 255, 255, 0.78);
-  --sidebar-glass-bg: linear-gradient(180deg, rgba(11, 27, 58, 0.96) 0%, rgba(7, 18, 42, 0.98) 100%);
-  --card-border-gloss: var(--gd-rim);
-  --card-border-hover: rgba(45, 91, 255, 0.32);
-  --card-inner-highlight: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade);
-  --shadow-card: 0 12px 30px -16px rgba(15, 23, 42, 0.16), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
-  --shadow-card-hover: 0 18px 36px -14px rgba(15, 23, 42, 0.22), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
-  --hero-tint-brand: radial-gradient(circle at 100% 0%, rgba(45, 91, 255, 0.1), transparent 58%);
-  --hero-tint-high: radial-gradient(circle at 100% 0%, rgba(220, 38, 38, 0.1), transparent 58%);
-  --hero-tint-medium: radial-gradient(circle at 100% 0%, rgba(217, 119, 6, 0.1), transparent 58%);
-  --hero-tint-low: radial-gradient(circle at 100% 0%, rgba(22, 163, 74, 0.09), transparent 58%);
+  --hd-a950: #0a3338;
+  --hd-a800: #0d4f57;
+  --hd-a700: #12707a;
+  --hd-a600: #198591;
+  --hd-a400: #55b4bc;
+  --hd-a100: #dff1f1;
+  --hd-deep: #0a3338;
+  --hd-bar: rgba(243, 244, 243, 0.86);
+  --hd-hair-strong: #d2d8d7;
+  --hd-shadow: 0 1px 2px rgba(17, 26, 27, 0.04);
+  --hd-shadow-hover: 0 10px 28px -16px rgba(17, 26, 27, 0.16);
+  --card-border-gloss: #e0e4e3;
+  --card-border-hover: #c5cecd;
+  --hero-tint-brand: radial-gradient(80% 120% at 100% 0%, rgba(25, 133, 145, 0.14), transparent 70%);
+  --hero-tint-high: radial-gradient(80% 120% at 100% 0%, rgba(191, 56, 56, 0.13), transparent 70%);
+  --hero-tint-medium: radial-gradient(80% 120% at 100% 0%, rgba(165, 98, 10, 0.13), transparent 70%);
+  --hero-tint-low: radial-gradient(80% 120% at 100% 0%, rgba(29, 119, 69, 0.12), transparent 70%);
 }
 
 [data-mantine-color-scheme="dark"] {
-  --gd-frost: 18px;
-  --gd-rim: rgba(255, 255, 255, 0.11);
-  --gd-edge-light: rgba(255, 255, 255, 0.15);
-  --gd-edge-shade: rgba(2, 6, 23, 0.48);
-  --gd-gloss: rgba(255, 255, 255, 0.065);
-  --gd-gloss-tail: rgba(91, 132, 255, 0.045);
-  --surface-glass-bg: rgba(15, 25, 50, 0.68);
-  --surface-gloss: linear-gradient(
-      152deg,
-      var(--gd-gloss),
-      transparent 26% 74%,
-      var(--gd-gloss-tail)
-    ),
-    var(--surface-glass-bg);
-  --header-glass-bg: rgba(11, 18, 34, 0.74);
-  --sidebar-glass-bg: linear-gradient(180deg, rgba(11, 22, 46, 0.88) 0%, rgba(8, 15, 32, 0.94) 100%);
-  --card-border-gloss: var(--gd-rim);
-  --card-border-hover: rgba(91, 132, 255, 0.42);
-  --card-inner-highlight: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade);
-  --shadow-card: 0 16px 40px -18px rgba(0, 0, 0, 0.68), 0 2px 8px -2px rgba(0, 0, 0, 0.35);
-  --shadow-card-hover: 0 22px 46px -16px rgba(0, 0, 0, 0.8), 0 6px 14px -4px rgba(0, 0, 0, 0.42);
-  --hero-tint-brand: radial-gradient(circle at 100% 0%, rgba(91, 132, 255, 0.18), transparent 58%);
-  --hero-tint-high: radial-gradient(circle at 100% 0%, rgba(239, 68, 68, 0.18), transparent 58%);
-  --hero-tint-medium: radial-gradient(circle at 100% 0%, rgba(245, 158, 11, 0.16), transparent 58%);
-  --hero-tint-low: radial-gradient(circle at 100% 0%, rgba(34, 197, 94, 0.15), transparent 58%);
+  --hd-deep: #072428;
+  --hd-bar: rgba(13, 17, 18, 0.84);
+  --hd-hair-strong: #34403f;
+  --hd-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --hd-shadow-hover: 0 14px 32px -16px rgba(0, 0, 0, 0.65);
+  --card-border-gloss: #263032;
+  --card-border-hover: #384749;
+  --hero-tint-brand: radial-gradient(80% 120% at 100% 0%, rgba(85, 180, 188, 0.16), transparent 68%);
+  --hero-tint-high: radial-gradient(80% 120% at 100% 0%, rgba(240, 128, 128, 0.15), transparent 68%);
+  --hero-tint-medium: radial-gradient(80% 120% at 100% 0%, rgba(230, 165, 74, 0.14), transparent 68%);
+  --hero-tint-low: radial-gradient(80% 120% at 100% 0%, rgba(99, 199, 141, 0.14), transparent 68%);
 }
 
-/* Architectural square grid pattern + ambient lighting behind frosted glass surfaces */
+/* Subtle Halden square grid background */
 body {
   background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-    radial-gradient(circle at 14% 0%, rgba(45, 91, 255, 0.08), transparent 44%),
-    radial-gradient(circle at 88% 10%, rgba(18, 181, 203, 0.06), transparent 40%);
-  background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
+    linear-gradient(to right, rgba(17, 26, 27, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 26, 27, 0.035) 1px, transparent 1px);
+  background-size: 36px 36px;
   background-attachment: fixed;
 }
 
 [data-mantine-color-scheme="dark"] body {
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
-    radial-gradient(circle at 16% 0%, rgba(45, 91, 255, 0.2), transparent 48%),
-    radial-gradient(circle at 86% 12%, rgba(18, 181, 203, 0.14), transparent 42%),
-    radial-gradient(circle at 50% 100%, rgba(45, 91, 255, 0.09), transparent 52%);
-  background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%, 100% 100%;
+    linear-gradient(to right, rgba(232, 238, 238, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(232, 238, 238, 0.03) 1px, transparent 1px),
+    radial-gradient(60% 50% at 85% 0%, rgba(18, 112, 122, 0.14), transparent 70%);
+  background-size: 36px 36px, 36px 36px, 100% 100%;
   background-attachment: fixed;
 }
 
-/* Upgraded Frosted Glass Inputs & Form Controls */
-.mantine-Input-input,
-.mantine-Select-input,
-.mantine-NumberInput-input,
-.mantine-Textarea-input,
-.mantine-PasswordInput-input {
-  background: rgba(255, 255, 255, 0.86) !important;
-  border: 1px solid var(--card-border-gloss) !important;
-  border-radius: 10px !important;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
-}
-
-[data-mantine-color-scheme="dark"] .mantine-Input-input,
-[data-mantine-color-scheme="dark"] .mantine-Select-input,
-[data-mantine-color-scheme="dark"] .mantine-NumberInput-input,
-[data-mantine-color-scheme="dark"] .mantine-Textarea-input,
-[data-mantine-color-scheme="dark"] .mantine-PasswordInput-input {
-  background: rgba(9, 16, 34, 0.62) !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
-}
-
-.mantine-Input-input:focus,
-.mantine-Input-input:focus-within,
-.mantine-PasswordInput-input:focus-within {
-  border-color: var(--acadion-primary) !important;
-  box-shadow: 0 0 0 3px rgba(91, 132, 255, 0.22) !important;
-}
-
-.mantine-InputWrapper-label {
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  margin-bottom: 6px !important;
-  letter-spacing: 0.005em;
-}
-
-.mantine-SegmentedControl-root {
-  background: rgba(15, 23, 42, 0.05) !important;
-  border: 1px solid var(--card-border-gloss) !important;
-  border-radius: 10px !important;
-}
-
-[data-mantine-color-scheme="dark"] .mantine-SegmentedControl-root {
-  background: rgba(9, 16, 34, 0.66) !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-/* Upgraded Frosted Chart Tooltips & Crisp Chart Axes */
-.mantine-Charts-tooltip {
-  background: rgba(11, 18, 34, 0.9) !important;
-  backdrop-filter: blur(14px) saturate(1.3);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  border-radius: 10px !important;
-  box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.65) !important;
-  color: #f8fafc !important;
-}
-
-[data-mantine-color-scheme="light"] .mantine-Charts-tooltip {
-  background: rgba(255, 255, 255, 0.94) !important;
-  border: 1px solid rgba(15, 23, 42, 0.12) !important;
-  color: #0f172a !important;
-  box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.2) !important;
-}
-
-.recharts-cartesian-axis-tick-value {
-  font-size: 12px !important;
-  font-weight: 500 !important;
-}
-
-/* Frosted Glass Shell (Header & Sidebar) */
+/* Halden Sticky Frosted Top Bar */
 .mantine-AppShell-header {
-  background: var(--header-glass-bg) !important;
-  backdrop-filter: blur(var(--gd-frost)) saturate(1.35);
-  -webkit-backdrop-filter: blur(var(--gd-frost)) saturate(1.35);
-  border-bottom: 1px solid var(--card-border-gloss) !important;
-  box-shadow: inset 0 -1px 0 var(--gd-edge-shade);
-}
-
-.mantine-AppShell-navbar {
-  background: var(--sidebar-glass-bg) !important;
-  backdrop-filter: blur(var(--gd-frost)) saturate(1.3);
-  -webkit-backdrop-filter: blur(var(--gd-frost)) saturate(1.3);
-  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05);
+  background: var(--hd-bar) !important;
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  border-bottom: 1px solid var(--acadion-border) !important;
 }
 
 .mantine-AppShell-main {
   background: transparent !important;
 }
 
-/* Frosted Glass L1 Cards */
+/* Halden 18px Clean Hairline Cards */
 .mantine-Card-root {
-  background: var(--surface-gloss) !important;
+  background: var(--acadion-surface) !important;
   border: 1px solid var(--card-border-gloss) !important;
-  box-shadow: var(--card-inner-highlight), var(--shadow-card) !important;
-  backdrop-filter: blur(var(--gd-frost)) saturate(1.28);
-  -webkit-backdrop-filter: blur(var(--gd-frost)) saturate(1.28);
-  border-radius: 14px !important;
-  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+  box-shadow: var(--hd-shadow) !important;
+  border-radius: 18px !important;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, border-color 200ms ease;
 }
 
 .mantine-Card-root:hover {
   border-color: var(--card-border-hover) !important;
-  box-shadow: var(--card-inner-highlight), var(--shadow-card-hover) !important;
+  box-shadow: var(--hd-shadow-hover) !important;
 }
 
 .acadion-kpi-card:hover {
   transform: translateY(-2px);
 }
 
-/* L2 Floating Layers (menus, drawers, modals, popovers) */
+/* Halden Signature Deep Petrol Hero Slab with Masked 28px Grid */
+.hd-hero-slab {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: #eef7f7 !important;
+  background: var(--hd-deep) !important;
+  border: 1px solid rgba(85, 180, 188, 0.22) !important;
+  box-shadow: 0 16px 40px -22px rgba(7, 36, 40, 0.7) !important;
+}
+
+.hd-hero-slab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(80% 120% at 100% 0%, rgba(25, 133, 145, 0.65), transparent 70%);
+  -webkit-mask-image: linear-gradient(105deg, transparent 18%, #000 75%);
+  mask-image: linear-gradient(105deg, transparent 18%, #000 75%);
+}
+
+/* Halden Top-Bar Pill Navigation Tab */
+.hd-nav-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--acadion-text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.hd-nav-tab:hover {
+  color: var(--acadion-text);
+  background-color: var(--acadion-surface-subtle);
+}
+
+.hd-nav-tab[data-active="true"] {
+  color: var(--acadion-text);
+  background-color: var(--acadion-surface);
+  box-shadow: inset 0 0 0 1px var(--hd-hair-strong), 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.hd-nav-tab[data-active="true"] svg {
+  color: var(--hd-a400);
+}
+
+[data-mantine-color-scheme="light"] .hd-nav-tab[data-active="true"] svg {
+  color: var(--hd-a700);
+}
+
+/* Halden Crisp Inputs & Controls */
+.mantine-Input-input,
+.mantine-Select-input,
+.mantine-NumberInput-input,
+.mantine-Textarea-input,
+.mantine-PasswordInput-input {
+  background: var(--acadion-surface) !important;
+  border: 1px solid var(--hd-hair-strong) !important;
+  border-radius: 10px !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.mantine-Input-input:focus,
+.mantine-Input-input:focus-within,
+.mantine-PasswordInput-input:focus-within {
+  border-color: var(--hd-a600) !important;
+  box-shadow: 0 0 0 3px rgba(25, 133, 145, 0.2) !important;
+}
+
+.mantine-InputWrapper-label {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  margin-bottom: 6px !important;
+}
+
+.mantine-SegmentedControl-root {
+  background: var(--acadion-surface-subtle) !important;
+  border: 1px solid var(--acadion-border) !important;
+  border-radius: 11px !important;
+}
+
+/* Floating Layers */
 .mantine-Menu-dropdown,
 .mantine-Popover-dropdown,
 .mantine-Drawer-content,
 .mantine-Modal-content {
-  backdrop-filter: blur(20px) saturate(1.35);
-  -webkit-backdrop-filter: blur(20px) saturate(1.35);
-  border: 1px solid var(--card-border-gloss) !important;
-  box-shadow: var(--card-inner-highlight), var(--shadow-card-hover) !important;
+  background: var(--acadion-surface) !important;
+  border: 1px solid var(--acadion-border) !important;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45) !important;
 }
 
 .acadion-hero-card[data-tint="brand"] {
-  background: var(--hero-tint-brand), var(--surface-gloss) !important;
+  background-image: var(--hero-tint-brand) !important;
 }
 .acadion-hero-card[data-tint="high"] {
-  background: var(--hero-tint-high), var(--surface-gloss) !important;
+  background-image: var(--hero-tint-high) !important;
 }
 .acadion-hero-card[data-tint="medium"] {
-  background: var(--hero-tint-medium), var(--surface-gloss) !important;
+  background-image: var(--hero-tint-medium) !important;
 }
 .acadion-hero-card[data-tint="low"] {
-  background: var(--hero-tint-low), var(--surface-gloss) !important;
+  background-image: var(--hero-tint-low) !important;
 }
 
-/* Pill command search trigger (21st.dev glassy-dashboard style) */
+/* Pill command search trigger */
 .acadion-search-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
+  height: 36px;
   padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--card-border-gloss);
-  background: var(--surface-glass-bg);
-  box-shadow: inset 0 1px 0 var(--gd-edge-light);
+  border-radius: 10px;
+  border: 1px solid var(--hd-hair-strong);
+  background: var(--acadion-surface);
   color: var(--acadion-text-secondary);
-  font-size: 12.5px;
-  margin-inline-start: 8px;
-  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+  font-size: 13px;
+  transition: border-color 150ms ease, color 150ms ease;
 }
 
 .acadion-search-pill:hover {
-  border-color: var(--card-border-hover);
+  border-color: var(--hd-a600);
   color: var(--acadion-text);
+}
+
+/* Chart Tooltips */
+.mantine-Charts-tooltip {
+  background: var(--acadion-surface) !important;
+  border: 1px solid var(--hd-hair-strong) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.5) !important;
+  color: var(--acadion-text) !important;
+}
+
+.recharts-cartesian-axis-tick-value {
+  font-size: 12px !important;
+  font-weight: 600 !important;
 }
 
 /* Dedicated A4 Print Stylesheet for Student Report */
@@ -276,7 +271,7 @@ body {
   html {
     background: #ffffff !important;
     background-image: none !important;
-    color: #0f172a !important;
+    color: #111a1b !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -296,8 +291,8 @@ body {
   .mantine-Card-root {
     background: #ffffff !important;
     box-shadow: none !important;
-    backdrop-filter: none !important;
-    border: 1px solid #cbd5e1 !important;
+    border: 1px solid #d2d8d7 !important;
+    border-radius: 10px !important;
     break-inside: avoid;
     page-break-inside: avoid;
     margin-bottom: 10px;
@@ -316,87 +311,24 @@ body {
 
 /* Visible keyboard focus ring for WCAG AA */
 *:focus-visible {
-  outline: 2px solid var(--acadion-primary);
+  outline: 2px solid var(--hd-a600);
   outline-offset: 2px;
 }
 
-/* Sidebar navigation link styling (frosted glass pill active state) */
-.acadion-nav-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 7px 10px;
-  border-radius: 10px;
-  color: var(--acadion-sidebar-text);
-  font-size: 13.5px;
-  font-weight: 500;
-  text-decoration: none;
-  border: 1px solid transparent;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
-}
-
-.acadion-nav-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background-color: rgba(255, 255, 255, 0.06);
-  color: var(--acadion-sidebar-text);
-  flex-shrink: 0;
-  transition: background-color 150ms ease, color 150ms ease;
-}
-
-.acadion-nav-item:hover {
-  background-color: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-}
-
-.acadion-nav-item[data-active="true"] {
-  background: linear-gradient(90deg, rgba(91, 132, 255, 0.18), rgba(255, 255, 255, 0.05));
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-}
-
-.acadion-nav-item[data-active="true"] .acadion-nav-icon {
-  background-color: var(--acadion-primary);
-  color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-
-.acadion-nav-item[data-active="true"]::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: -1px;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 3px;
-  background-color: var(--acadion-sidebar-active-bar);
-}
-
-/* Mantine DataTable translucent glass surface integration */
+/* Mantine DataTable clean Halden integration */
 .mantine-datatable {
   background-color: transparent !important;
   color: var(--acadion-text) !important;
 }
 
 .mantine-datatable-header {
-  background-color: rgba(15, 23, 42, 0.04) !important;
-  border-bottom: 1px solid var(--card-border-gloss) !important;
-}
-
-[data-mantine-color-scheme="dark"] .mantine-datatable-header {
-  background-color: rgba(255, 255, 255, 0.025) !important;
+  background-color: var(--acadion-surface-subtle) !important;
+  border-bottom: 1px solid var(--acadion-border) !important;
 }
 
 .mantine-datatable-header th {
   font-size: 11px !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.06em !important;
   color: var(--acadion-text-secondary) !important;
@@ -406,21 +338,17 @@ body {
 
 .mantine-datatable-row {
   background-color: transparent !important;
-  border-bottom: 1px solid var(--card-border-gloss) !important;
+  border-bottom: 1px solid var(--acadion-border) !important;
   transition: background-color 140ms ease;
 }
 
 .mantine-datatable-row:hover {
-  background-color: rgba(45, 91, 255, 0.06) !important;
-}
-
-[data-mantine-color-scheme="dark"] .mantine-datatable-row:hover {
-  background-color: rgba(91, 132, 255, 0.09) !important;
+  background-color: var(--acadion-surface-subtle) !important;
 }
 
 .mantine-datatable-pagination {
   background-color: transparent !important;
-  border-top: 1px solid var(--card-border-gloss) !important;
+  border-top: 1px solid var(--acadion-border) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

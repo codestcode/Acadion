@@ -89,9 +89,10 @@ export default function LoginPage() {
 
       <Container size="xl" w="100%">
         <Grid gutter={40} align="center">
-          {/* Left Showcase Column */}
+          {/* Left Showcase Column — Halden Deep Petrol Hero Slab */}
           <Grid.Col span={{ base: 12, md: 6, lg: 7 }}>
-            <Stack gap="lg" maw={560}>
+            <Card p={{ base: "xl", sm: 36 }} className="hd-hero-slab">
+              <Stack gap="lg">
               <Group gap="sm">
                 <Box
                   w={44}
@@ -210,7 +211,8 @@ export default function LoginPage() {
                   </Stack>
                 </Card>
               </SimpleGrid>
-            </Stack>
+              </Stack>
+            </Card>
           </Grid.Col>
 
           {/* Right Sign-In Card Column */}

@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist_Mono, IBM_Plex_Sans_Arabic, Manrope } from "next/font/google";
 import { ColorSchemeScript, mantineHtmlProps } from "@mantine/core";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const geist = Geist({
+const manrope = Manrope({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
@@ -41,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       dir="ltr"
       {...mantineHtmlProps}
-      className={`${plusJakarta.variable} ${geist.variable} ${geistMono.variable} ${ibmPlexArabic.variable}`}
+      className={`${manrope.variable} ${geistMono.variable} ${ibmPlexArabic.variable}`}
     >
       <head>
         <ColorSchemeScript defaultColorScheme="dark" />

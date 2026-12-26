@@ -36,6 +36,7 @@
     "dayjs": "^1.11.23",
     "lucide-react": "^0.479.0",
     "mantine-datatable": "^7.17.1",
+    "motion": "^15.0.3",
     "next": "^15.5.31",
     "next-themes": "^0.4.6",
     "postcss-preset-mantine": "^1.18.0",
