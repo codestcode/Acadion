@@ -464,10 +464,10 @@ class Meeting(Base):
 
 
 class Message(Base):
-    __tablename__ = "messages"
+    __tablename__ = "portal_messages"
     __table_args__ = (
-        Index("ix_messages_student_id", "student_id"),
-        Index("ix_messages_recipient_id", "recipient_id"),
+        Index("ix_portal_messages_student_id", "student_id"),
+        Index("ix_portal_messages_recipient_id", "recipient_id"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
