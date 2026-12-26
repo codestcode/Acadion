@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -12,14 +13,16 @@ from app.core.errors import AppError
 from app.core.security import (
     create_access_token,
     generate_refresh_token,
+    hash_password,
     hash_refresh_token,
     login_rate_limiter,
+    signup_rate_limiter,
     verify_password,
 )
 from app.db.base import utcnow
 from app.db.models import RefreshToken, User
 from app.db.session import get_db
-from app.schemas.auth import LoginRequest, TokenResponse, UserRead
+from app.schemas.auth import LoginRequest, SignupRequest, SignupResponse, TokenResponse, UserRead
 from app.services.audit_service import record_audit_log
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -77,12 +80,26 @@ def login(
         )
 
     user = db.scalar(select(User).where(func.lower(User.email) == email_normalized))
-    if user is None or not user.is_active or not verify_password(payload.password, user.password_hash):
+    if user is None or not verify_password(payload.password, user.password_hash):
         login_rate_limiter.record_failure(rate_key)
         raise AppError(
             code="INVALID_CREDENTIALS",
             message="Invalid email or password.",
             status_code=401,
+        )
+
+    if user.status == "pending":
+        raise AppError(
+            code="ACCOUNT_PENDING",
+            message="Your access request is pending administrator approval.",
+            status_code=403,
+        )
+
+    if user.status == "rejected" or not user.is_active:
+        raise AppError(
+            code="ACCOUNT_DISABLED",
+            message="This account is not active. Contact an administrator.",
+            status_code=403,
         )
 
     login_rate_limiter.reset(rate_key)
@@ -115,6 +132,70 @@ def login(
         access_token=access_token,
         expires_in=expires_in,
         user=UserRead.model_validate(user),
+    )
+
+
+@router.post("/signup", response_model=SignupResponse, status_code=201)
+def request_access(
+    payload: SignupRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> SignupResponse:
+    """Create a PENDING access request. Grants no access until an admin approves it."""
+    client_ip = request.client.host if request.client else "unknown"
+    rate_key = f"signup:{client_ip}"
+    if not signup_rate_limiter.check_allowed(rate_key):
+        raise AppError(
+            code="RATE_LIMITED",
+            message="Too many access requests from this address. Please try again later.",
+            status_code=429,
+        )
+    signup_rate_limiter.record_failure(rate_key)
+
+    email_norm = payload.email.strip().lower()
+    existing = db.scalar(select(User).where(func.lower(User.email) == email_norm))
+    if existing is not None:
+        raise AppError(
+            code="EMAIL_ALREADY_EXISTS",
+            message="An account or access request with this email already exists.",
+            status_code=409,
+        )
+
+    user = User(
+        name=payload.name.strip(),
+        email=email_norm,
+        password_hash=hash_password(payload.password),
+        role="viewer",
+        status="pending",
+        is_active=False,
+    )
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise AppError(
+            code="EMAIL_ALREADY_EXISTS",
+            message="An account or access request with this email already exists.",
+            status_code=409,
+        ) from exc
+
+    record_audit_log(
+        db,
+        actor_id=None,
+        action="auth.signup_requested",
+        entity_type="user",
+        entity_id=user.id,
+        metadata={"status": "pending"},
+    )
+    db.commit()
+    db.refresh(user)
+    return SignupResponse(
+        id=user.id,
+        name=user.name,
+        email=user.email,
+        status="pending",
+        message="Access request submitted. An administrator must approve your account before you can sign in.",
     )
 
 

@@ -134,7 +134,7 @@ function AuthProvider({ children }: { children: React.ReactNode }) {
 function UiPrefsProvider({ children }: { children: React.ReactNode }) {
   const { setDirection } = useDirection();
   const [activeModel, setActiveModel] = React.useState<ServableModelKey>("lightgbm");
-  const [demoMode, setDemoMode] = React.useState(false);
+  const [demoMode, setDemoMode] = React.useState(true);
   const [presentationMode, setPresentationMode] = React.useState(false);
   const [maskIds, setMaskIds] = React.useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);

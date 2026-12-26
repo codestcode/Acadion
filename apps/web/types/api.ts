@@ -1,4 +1,5 @@
 export type UserRole = "admin" | "advisor" | "viewer";
+export type UserStatus = "pending" | "active" | "rejected";
 export type RiskLevel = "low" | "medium" | "high";
 export type ServableModelKey =
   | "lightgbm"
@@ -17,9 +18,19 @@ export interface User {
   name: string;
   email: string;
   role: UserRole;
+  status?: UserStatus;
   is_active: boolean;
+  approved_at?: string | null;
   last_login_at: string | null;
   created_at: string;
+}
+
+export interface SignupResponse {
+  id: string;
+  name: string;
+  email: string;
+  status: "pending";
+  message: string;
 }
 
 export interface AssignableUser {
@@ -333,6 +344,24 @@ export interface AnalyticsOverview {
     percentage: number;
   }>;
   priority_students: StudentListItem[];
+}
+
+export interface ConstellationPoint {
+  student_id: string;
+  external_student_id: string;
+  course: number;
+  dropout_probability: number;
+  risk_level: RiskLevel;
+  sem2_pass_rate: number;
+  tuition_fees_up_to_date: number;
+  debtor: number;
+  active_case_id: string | null;
+  active_case_status: CaseStatus | null;
+}
+
+export interface AnalyticsConstellationResponse {
+  total: number;
+  points: ConstellationPoint[];
 }
 
 export interface ModelRegistryItem {

@@ -63,7 +63,17 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        raw = self.cors_origins.strip()
+        if raw.startswith("["):
+            import json
+
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, list):
+                    return [str(o).strip().rstrip("/") for o in parsed if str(o).strip()]
+            except json.JSONDecodeError:
+                pass
+        return [o.strip().strip('"').strip("'").rstrip("/") for o in raw.split(",") if o.strip()]
 
 
 @lru_cache

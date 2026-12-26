@@ -12,8 +12,10 @@ from app.db.models import Case, Cohort, ModelRegistryRecord, Prediction, Student
 from app.db.session import get_db
 from app.schemas.analytics import (
     ActiveModelKPI,
+    AnalyticsConstellationResponse,
     AnalyticsOverviewResponse,
     AnalyticsTrendsResponse,
+    ConstellationPoint,
     CourseRiskItem,
     RiskDistributionItem,
     StudentTrendItem,
@@ -282,3 +284,69 @@ def analytics_trends(
         average_delta=avg_delta,
         items=items[:50],
     )
+
+
+@router.get("/constellation", response_model=AnalyticsConstellationResponse)
+def analytics_constellation(
+    cohort_id: str | None = Query(default=None),
+    is_demo: bool | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AnalyticsConstellationResponse:
+    allowed_ids = get_accessible_cohort_ids(db, current_user)
+    if cohort_id and cohort_id not in set(allowed_ids):
+        raise AppError(code="FORBIDDEN", message="Cohort not accessible.", status_code=403)
+    if not allowed_ids:
+        return AnalyticsConstellationResponse(total=0, points=[])
+
+    active_case_subq = (
+        select(Case.student_id, Case.id.label("case_id"), Case.status.label("case_status"))
+        .where(Case.status.notin_(["resolved", "dropped_out"]))
+        .subquery()
+    )
+
+    stmt = (
+        select(
+            Student.id,
+            Student.external_student_id,
+            Student.course,
+            Student.sem2_pass_rate,
+            Student.tuition_fees_up_to_date,
+            Student.debtor,
+            Prediction.dropout_probability,
+            Prediction.risk_level,
+            active_case_subq.c.case_id,
+            active_case_subq.c.case_status,
+        )
+        .join(Cohort, Student.cohort_id == Cohort.id)
+        .join(Prediction, Student.latest_prediction_id == Prediction.id)
+        .outerjoin(active_case_subq, Student.id == active_case_subq.c.student_id)
+        .where(
+            Student.cohort_id.in_(allowed_ids),
+            Student.deleted_at.is_(None),
+            Cohort.deleted_at.is_(None),
+        )
+        .order_by(Student.course.asc(), Prediction.dropout_probability.desc())
+    )
+    if cohort_id:
+        stmt = stmt.where(Student.cohort_id == cohort_id)
+    if is_demo is not None:
+        stmt = stmt.where(Cohort.is_demo == is_demo)
+
+    rows = db.execute(stmt).all()
+    points = [
+        ConstellationPoint(
+            student_id=row.id,
+            external_student_id=row.external_student_id,
+            course=row.course,
+            dropout_probability=row.dropout_probability,
+            risk_level=row.risk_level,
+            sem2_pass_rate=row.sem2_pass_rate,
+            tuition_fees_up_to_date=row.tuition_fees_up_to_date,
+            debtor=row.debtor,
+            active_case_id=row.case_id,
+            active_case_status=row.case_status,
+        )
+        for row in rows
+    ]
+    return AnalyticsConstellationResponse(total=len(points), points=points)

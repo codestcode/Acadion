@@ -11,16 +11,18 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, require_roles
 from app.core.errors import AppError
 from app.core.security import hash_password
+from app.db.base import utcnow
 from app.db.models import AuditLog, User
 from app.db.session import get_db
 from app.schemas.admin import (
     AssignableUserRead,
     AuditLogRead,
     PaginatedAuditLogResponse,
+    UserApproveRequest,
     UserCreateRequest,
     UserUpdateRequest,
 )
-from app.schemas.auth import UserRead
+from app.schemas.auth import UserRead, UserStatus
 from app.services.audit_service import record_audit_log
 
 router = APIRouter(tags=["Admin"])
@@ -44,11 +46,77 @@ def list_assignable_users(
 
 @router.get("/users", response_model=list[UserRead])
 def list_users(
+    status: UserStatus | None = Query(default=None),
     _admin: User = Depends(require_roles("admin")),
     db: Session = Depends(get_db),
 ) -> list[UserRead]:
-    users = list(db.scalars(select(User).order_by(User.created_at.desc())).all())
+    stmt = select(User)
+    if status is not None:
+        stmt = stmt.where(User.status == status)
+    users = list(db.scalars(stmt.order_by(User.created_at.desc())).all())
     return [UserRead.model_validate(u) for u in users]
+
+
+@router.post("/users/{user_id}/approve", response_model=UserRead)
+def approve_user(
+    user_id: str,
+    payload: UserApproveRequest,
+    admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> UserRead:
+    user = db.get(User, user_id)
+    if user is None:
+        raise AppError(code="USER_NOT_FOUND", message="User not found.", status_code=404)
+
+    user.status = "active"
+    user.is_active = True
+    user.role = payload.role
+    user.approved_by = admin.id
+    user.approved_at = utcnow()
+
+    record_audit_log(
+        db,
+        actor_id=admin.id,
+        action="user.approve",
+        entity_type="user",
+        entity_id=user.id,
+        metadata={"assigned_role": payload.role},
+    )
+    db.commit()
+    db.refresh(user)
+    return UserRead.model_validate(user)
+
+
+@router.post("/users/{user_id}/reject", response_model=UserRead)
+def reject_user(
+    user_id: str,
+    admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> UserRead:
+    user = db.get(User, user_id)
+    if user is None:
+        raise AppError(code="USER_NOT_FOUND", message="User not found.", status_code=404)
+    if user.id == admin.id:
+        raise AppError(
+            code="CANNOT_REJECT_SELF",
+            message="Administrators cannot reject their own account.",
+            status_code=400,
+        )
+
+    user.status = "rejected"
+    user.is_active = False
+
+    record_audit_log(
+        db,
+        actor_id=admin.id,
+        action="user.reject",
+        entity_type="user",
+        entity_id=user.id,
+        metadata={},
+    )
+    db.commit()
+    db.refresh(user)
+    return UserRead.model_validate(user)
 
 
 @router.post("/users", response_model=UserRead, status_code=201)

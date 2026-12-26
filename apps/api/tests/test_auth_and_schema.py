@@ -292,3 +292,117 @@ def test_db_constraints_email_case_active_case_and_cascade_purge(client: TestCli
         assert db.get(Case, case_id) is None
         assert db.scalars(select(CaseNote).where(CaseNote.case_id == case_id)).all() == []
         assert db.scalars(select(CaseEvent).where(CaseEvent.case_id == case_id)).all() == []
+
+
+def test_signup_pending_approval_reject_and_rate_limit(
+    client: TestClient,
+    admin_headers: dict[str, str],
+) -> None:
+    from app.core.security import signup_rate_limiter
+
+    signup_rate_limiter.clear_all()
+
+    # 1. Client cannot choose their role (extra="forbid" -> 422)
+    tampered = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "name": "Sneaky User",
+            "email": "sneaky@acadion.edu",
+            "password": "StrongPassword123!",
+            "role": "admin",
+        },
+    )
+    assert tampered.status_code == 422
+
+    # 2. Valid signup creates PENDING user with no access
+    res = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "name": "Dr. Sara Pending",
+            "email": "sara.pending@acadion.edu",
+            "password": "StrongPassword123!",
+        },
+    )
+    assert res.status_code == 201, res.text
+    created = res.json()
+    assert created["status"] == "pending"
+    assert "access_token" not in created
+
+    # 3. Pending user cannot log in yet
+    blocked = client.post(
+        "/api/v1/auth/login",
+        json={"email": "sara.pending@acadion.edu", "password": "StrongPassword123!"},
+    )
+    assert blocked.status_code == 403
+    assert blocked.json()["code"] == "ACCOUNT_PENDING"
+
+    # 4. Admin lists pending users and approves with advisor role
+    pending_list = client.get("/api/v1/users?status=pending", headers=admin_headers)
+    assert pending_list.status_code == 200
+    assert any(u["id"] == created["id"] for u in pending_list.json())
+
+    approved = client.post(
+        f"/api/v1/users/{created['id']}/approve",
+        json={"role": "advisor"},
+        headers=admin_headers,
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "active"
+    assert approved.json()["is_active"] is True
+    assert approved.json()["role"] == "advisor"
+
+    # 5. Approved user can now log in
+    ok_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "sara.pending@acadion.edu", "password": "StrongPassword123!"},
+    )
+    assert ok_login.status_code == 200
+    assert ok_login.json()["user"]["role"] == "advisor"
+
+    # 6. Second signup rejected by admin cannot log in
+    res2 = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "name": "Rejected Applicant",
+            "email": "rejected@acadion.edu",
+            "password": "StrongPassword123!",
+        },
+    )
+    assert res2.status_code == 201
+    rej_id = res2.json()["id"]
+
+    rej = client.post(f"/api/v1/users/{rej_id}/reject", headers=admin_headers)
+    assert rej.status_code == 200
+    assert rej.json()["status"] == "rejected"
+    assert rej.json()["is_active"] is False
+
+    rej_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "rejected@acadion.edu", "password": "StrongPassword123!"},
+    )
+    assert rej_login.status_code == 403
+    assert rej_login.json()["code"] == "ACCOUNT_DISABLED"
+
+    # 7. Rate limiting after 5 requests from same IP -> 429
+    for idx in range(3):
+        r_extra = client.post(
+            "/api/v1/auth/signup",
+            json={
+                "name": f"Applicant {idx}",
+                "email": f"applicant{idx}@acadion.edu",
+                "password": "StrongPassword123!",
+            },
+        )
+        assert r_extra.status_code == 201
+
+    r_limited = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "name": "Too Many",
+            "email": "toomany@acadion.edu",
+            "password": "StrongPassword123!",
+        },
+    )
+    assert r_limited.status_code == 429
+    assert r_limited.json()["code"] == "RATE_LIMITED"
+    signup_rate_limiter.clear_all()

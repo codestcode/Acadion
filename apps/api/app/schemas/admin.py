@@ -21,6 +21,10 @@ class UserUpdateRequest(BaseModel):
     is_active: bool | None = None
 
 
+class UserApproveRequest(BaseModel):
+    role: UserRole = "advisor"
+
+
 class AssignableUserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

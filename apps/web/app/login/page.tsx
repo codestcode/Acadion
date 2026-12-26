@@ -1,44 +1,55 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ActionIcon,
   Alert,
-  Badge,
   Box,
   Button,
   Card,
   Container,
+  Divider,
   Grid,
   Group,
   PasswordInput,
-  SimpleGrid,
   Stack,
   Text,
   TextInput,
   Title,
+  Tooltip,
+  useComputedColorScheme,
+  useMantineColorScheme,
 } from "@mantine/core";
 import {
   IconAlertCircle,
   IconArrowRight,
-  IconChartDots3,
-  IconFileAnalytics,
+  IconDatabase,
   IconLanguage,
   IconLock,
   IconMail,
-  IconShieldCheck,
+  IconMoon,
+  IconSun,
 } from "@tabler/icons-react";
 import { ApiError } from "@/lib/api";
-import { useAuth, useI18n } from "@/components/providers";
+import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
+import { AuthConstellationPanel } from "@/components/features/auth-constellation-panel";
 
 export default function LoginPage() {
   const router = useRouter();
   const { user, login } = useAuth();
+  const { demoMode } = useUiPrefs();
   const { locale, setLocale, t } = useI18n();
+  const { setColorScheme } = useMantineColorScheme();
+  const computedColorScheme = useComputedColorScheme("dark", { getInitialValueInEffect: true });
+
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+
+  const showDemoQuickFill = demoMode || process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
   React.useEffect(() => {
     if (user) {
@@ -71,167 +82,73 @@ export default function LoginPage() {
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
-        paddingBlock: 32,
+        paddingBlock: 28,
         position: "relative",
       }}
     >
-      {/* Top-end language switch */}
-      <Box style={{ position: "absolute", top: 20, insetInlineEnd: 24 }}>
+      {/* Top-end language & theme controls */}
+      <Group gap="xs" style={{ position: "absolute", top: 20, insetInlineEnd: 24, zIndex: 10 }}>
         <Button
           variant="default"
           size="xs"
+          h={32}
           leftSection={<IconLanguage size={14} stroke={1.8} />}
           onClick={() => setLocale(locale === "en" ? "ar" : "en")}
         >
           {locale === "en" ? "العربية" : "English"}
         </Button>
-      </Box>
+        <Tooltip
+          label={computedColorScheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        >
+          <ActionIcon
+            variant="default"
+            size={32}
+            radius="10px"
+            aria-label="Toggle color scheme"
+            onClick={() => setColorScheme(computedColorScheme === "dark" ? "light" : "dark")}
+          >
+            {computedColorScheme === "dark" ? (
+              <IconSun size={16} stroke={1.8} />
+            ) : (
+              <IconMoon size={16} stroke={1.8} />
+            )}
+          </ActionIcon>
+        </Tooltip>
+      </Group>
 
-      <Container size="xl" w="100%">
-        <Grid gutter={40} align="center">
-          {/* Left Showcase Column — Halden Deep Petrol Hero Slab */}
-          <Grid.Col span={{ base: 12, md: 6, lg: 7 }}>
-            <Card p={{ base: "xl", sm: 36 }} className="hd-hero-slab">
-              <Stack gap="lg">
-              <Group gap="sm">
-                <Box
-                  w={44}
-                  h={44}
-                  style={{
-                    borderRadius: 12,
-                    background: "var(--acadion-primary)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    boxShadow:
-                      "inset 0 1px 0 rgba(255,255,255,0.32), 0 10px 24px -8px rgba(45, 91, 255, 0.55)",
-                  }}
-                >
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M12 4.5L18.5 18.5H15.4L14 15.2H10L8.6 18.5H5.5L12 4.5ZM12 9L10.9 12.4H13.1L12 9Z"
-                      fill="#FFFFFF"
-                    />
-                  </svg>
-                </Box>
-                <Box>
-                  <Text
-                    fz={20}
-                    fw={800}
-                    lh={1.1}
-                    style={{
-                      fontFamily: "var(--font-display), var(--font-inter), sans-serif",
-                      letterSpacing: "0.06em",
-                    }}
-                  >
-                    ACADION
-                  </Text>
-                  <Text fz={12} c="var(--acadion-text-secondary)">
-                    {t("brandSubtitle")}
-                  </Text>
-                </Box>
-              </Group>
-
-              <Box>
-                <Badge
-                  size="md"
-                  variant="light"
-                  color="cobalt"
-                  mb="sm"
-                  style={{ textTransform: "none", fontWeight: 600 }}
-                >
-                  {t("loginBadge")}
-                </Badge>
-                <Title
-                  order={1}
-                  fz={{ base: 32, sm: 42 }}
-                  fw={800}
-                  lh={1.18}
-                  style={{
-                    fontFamily: "var(--font-display), var(--font-inter), sans-serif",
-                    letterSpacing: "-0.03em",
-                  }}
-                >
-                  {t("loginHero")}
-                </Title>
-                <Text fz={16} lh={1.65} c="var(--acadion-text-secondary)" mt="md" maw={500}>
-                  {t("loginSubtitle")}
-                </Text>
-              </Box>
-
-              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" mt="xs">
-                <Card p="md">
-                  <Stack gap={6}>
-                    <IconShieldCheck size={20} color="var(--acadion-primary)" stroke={1.8} />
-                    <Text
-                      fz={22}
-                      fw={700}
-                      className="tabular-nums"
-                      style={{ fontFamily: "var(--font-display), sans-serif" }}
-                    >
-                      89.5%
-                    </Text>
-                    <Text fz={12} c="var(--acadion-text-secondary)">
-                      {t("loginCard1Desc")}
-                    </Text>
-                  </Stack>
-                </Card>
-
-                <Card p="md">
-                  <Stack gap={6}>
-                    <IconChartDots3 size={20} color="var(--acadion-chart-secondary)" stroke={1.8} />
-                    <Text
-                      fz={22}
-                      fw={700}
-                      className="tabular-nums"
-                      style={{ fontFamily: "var(--font-display), sans-serif" }}
-                    >
-                      36 → 62
-                    </Text>
-                    <Text fz={12} c="var(--acadion-text-secondary)">
-                      {t("loginCard2Desc")}
-                    </Text>
-                  </Stack>
-                </Card>
-
-                <Card p="md">
-                  <Stack gap={6}>
-                    <IconFileAnalytics size={20} color="var(--acadion-risk-low)" stroke={1.8} />
-                    <Text
-                      fz={22}
-                      fw={700}
-                      className="tabular-nums"
-                      style={{ fontFamily: "var(--font-display), sans-serif" }}
-                    >
-                      A4 PDF
-                    </Text>
-                    <Text fz={12} c="var(--acadion-text-secondary)">
-                      {t("loginCard3Desc")}
-                    </Text>
-                  </Stack>
-                </Card>
-              </SimpleGrid>
-              </Stack>
-            </Card>
-          </Grid.Col>
-
-          {/* Right Sign-In Card Column */}
-          <Grid.Col span={{ base: 12, md: 6, lg: 5 }}>
-            <Card p={{ base: "xl", sm: 36 }} className="acadion-hero-card" data-tint="brand">
+      <Container size="xl" w="100%" pt={{ base: 44, md: 0 }}>
+        <Grid gutter={{ base: "lg", lg: 28 }} align="stretch">
+          {/* Form Column (BoardUI auth-card style) */}
+          <Grid.Col span={{ base: 12, md: 5 }} style={{ display: "flex", alignItems: "center" }}>
+            <Card p={{ base: "xl", sm: 36 }} w="100%">
               <Stack gap="lg">
                 <Box>
-                  <Title
-                    order={2}
-                    fz={24}
-                    fw={700}
-                    style={{
-                      fontFamily: "var(--font-display), var(--font-inter), sans-serif",
-                      letterSpacing: "-0.02em",
-                    }}
-                  >
+                  <Group gap="xs" mb="sm">
+                    <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                      <rect
+                        x="2.5"
+                        y="2.5"
+                        width="27"
+                        height="27"
+                        rx="8.5"
+                        stroke="var(--hd-a400)"
+                        strokeWidth="2.5"
+                        fill="var(--hd-a950)"
+                      />
+                      <path
+                        d="M16 8.5L22.5 22.5H19.4L18 19.2H14L12.6 22.5H9.5L16 8.5ZM16 13L14.9 16.4H17.1L16 13Z"
+                        fill="#EEF7F7"
+                      />
+                    </svg>
+                    <Text fz={15} fw={800} style={{ letterSpacing: "-0.02em" }}>
+                      ACADION
+                    </Text>
+                  </Group>
+
+                  <Title order={1} fz={26} fw={800} lh={1.2}>
                     {t("loginTitle")}
                   </Title>
-                  <Text fz={14} c="var(--acadion-text-secondary)" mt={4}>
+                  <Text fz={14} c="var(--acadion-text-secondary)" mt={6}>
                     {t("loginDesc")}
                   </Text>
                 </Box>
@@ -239,7 +156,12 @@ export default function LoginPage() {
                 <form onSubmit={handleSubmit}>
                   <Stack gap="md">
                     {error && (
-                      <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />}>
+                      <Alert
+                        color="red"
+                        variant="light"
+                        icon={<IconAlertCircle size={16} />}
+                        role="alert"
+                      >
                         {error}
                       </Alert>
                     )}
@@ -252,6 +174,7 @@ export default function LoginPage() {
                       autoComplete="email"
                       leftSection={<IconMail size={17} stroke={1.7} />}
                       required
+                      disabled={submitting}
                       value={email}
                       onChange={(e) => setEmail(e.currentTarget.value)}
                     />
@@ -263,6 +186,7 @@ export default function LoginPage() {
                       autoComplete="current-password"
                       leftSection={<IconLock size={17} stroke={1.7} />}
                       required
+                      disabled={submitting}
                       value={password}
                       onChange={(e) => setPassword(e.currentTarget.value)}
                     />
@@ -272,7 +196,7 @@ export default function LoginPage() {
                       size="md"
                       fullWidth
                       loading={submitting}
-                      mt="xs"
+                      mt={4}
                       rightSection={<IconArrowRight size={17} />}
                     >
                       {t("signInBtn")}
@@ -280,54 +204,76 @@ export default function LoginPage() {
                   </Stack>
                 </form>
 
-                <Box pt="xs" style={{ borderTop: "1px solid var(--card-border-gloss)" }}>
-                  <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                    <Text fz={12} c="var(--acadion-text-secondary)">
-                      {t("quickFill")}
-                    </Text>
-                    <Group gap={6}>
-                      <Button
-                        size="compact-xs"
-                        variant="default"
-                        onClick={() => {
-                          setEmail("admin@acadion.edu");
-                          setPassword("AdminPassword123!");
-                          setError(null);
-                        }}
-                      >
-                        Admin
-                      </Button>
-                      <Button
-                        size="compact-xs"
-                        variant="default"
-                        onClick={() => {
-                          setEmail("advisor1@acadion.edu");
-                          setPassword("AdvisorPassword123!");
-                          setError(null);
-                        }}
-                      >
-                        Advisor
-                      </Button>
-                      <Button
-                        size="compact-xs"
-                        variant="default"
-                        onClick={() => {
-                          setEmail("dean@acadion.edu");
-                          setPassword("ViewerPassword123!");
-                          setError(null);
-                        }}
-                      >
-                        Viewer
-                      </Button>
+                {/* Demo quick-fill buttons shown ONLY in demo mode */}
+                {showDemoQuickFill && (
+                  <Box pt="xs" style={{ borderTop: "1px solid var(--acadion-border)" }}>
+                    <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                      <Group gap={6}>
+                        <IconDatabase size={13} color="var(--acadion-text-secondary)" />
+                        <Text fz={12} c="var(--acadion-text-secondary)">
+                          {t("quickFill")}
+                        </Text>
+                      </Group>
+                      <Group gap={6}>
+                        <Button
+                          size="compact-xs"
+                          variant="default"
+                          onClick={() => {
+                            setEmail("admin@acadion.edu");
+                            setPassword("AdminPassword123!");
+                            setError(null);
+                          }}
+                        >
+                          Admin
+                        </Button>
+                        <Button
+                          size="compact-xs"
+                          variant="default"
+                          onClick={() => {
+                            setEmail("advisor1@acadion.edu");
+                            setPassword("AdvisorPassword123!");
+                            setError(null);
+                          }}
+                        >
+                          Advisor
+                        </Button>
+                        <Button
+                          size="compact-xs"
+                          variant="default"
+                          onClick={() => {
+                            setEmail("dean@acadion.edu");
+                            setPassword("ViewerPassword123!");
+                            setError(null);
+                          }}
+                        >
+                          Viewer
+                        </Button>
+                      </Group>
                     </Group>
-                  </Group>
-                </Box>
+                  </Box>
+                )}
+
+                <Divider color="var(--acadion-border)" />
+
+                <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                  <Text fz={13} c="var(--acadion-text-secondary)">
+                    {t("needAccessPrompt")}
+                  </Text>
+                  <Button component={Link} href="/signup" variant="subtle" size="compact-sm">
+                    {t("requestAccessLink")}
+                  </Button>
+                </Group>
 
                 <Text fz={12} c="var(--acadion-text-secondary)" ta="center">
                   {t("responsibleDisclaimer")}
                 </Text>
               </Stack>
             </Card>
+          </Grid.Col>
+
+          {/* Visual Column (BoardUI auth-media-carousel + Decorative Student Constellation) */}
+          <Grid.Col span={{ base: 12, md: 7 }}>
+            <AuthConstellationPanel />
           </Grid.Col>
         </Grid>
       </Container>

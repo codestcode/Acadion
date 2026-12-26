@@ -236,6 +236,24 @@ export function AppShell({
     .slice(0, 2)
     .toUpperCase();
 
+  // Never flash the dashboard shell to unauthenticated visitors; redirect straight to /login
+  if (!allowUnauthenticated && (loading || !user)) {
+    return (
+      <Box
+        mih="100vh"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text fz={13} c="var(--acadion-text-secondary)">
+          {loading ? "Loading workspace..." : "Redirecting to sign in..."}
+        </Text>
+      </Box>
+    );
+  }
+
   return (
     <>
       <Spotlight

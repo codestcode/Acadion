@@ -44,6 +44,8 @@ export const TRANSLATIONS = {
     passwordPlaceholder: "Enter your password",
     signInBtn: "Sign in to workspace",
     quickFill: "Quick-fill demo account:",
+    needAccessPrompt: "Need an advisor account?",
+    requestAccessLink: "Request access",
     responsibleDisclaimer:
       "Predictions support advisor judgment and never trigger automatic penalties.",
 
@@ -186,6 +188,8 @@ export const TRANSLATIONS = {
     passwordPlaceholder: "أدخل كلمة المرور",
     signInBtn: "الدخول إلى لوحة العمل",
     quickFill: "تعبئة سريعة لحساب تجريبي:",
+    needAccessPrompt: "هل تحتاج إلى حساب مرشد أكاديمي؟",
+    requestAccessLink: "طلب صلاحية دخول",
     responsibleDisclaimer:
       "التنبؤات تدعم قرار المرشد الأكاديمي ولا تُستخدم أبداً لاتخاذ عقوبات تلقائية ضد الطالب.",
 

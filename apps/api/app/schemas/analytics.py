@@ -66,3 +66,21 @@ class AnalyticsTrendsResponse(BaseModel):
     unchanged_count: int
     average_delta: float | None = None
     items: list[StudentTrendItem]
+
+
+class ConstellationPoint(BaseModel):
+    student_id: str
+    external_student_id: str
+    course: int
+    dropout_probability: float
+    risk_level: str
+    sem2_pass_rate: float
+    tuition_fees_up_to_date: int
+    debtor: int
+    active_case_id: str | None = None
+    active_case_status: str | None = None
+
+
+class AnalyticsConstellationResponse(BaseModel):
+    total: int
+    points: list[ConstellationPoint]

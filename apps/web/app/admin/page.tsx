@@ -20,7 +20,7 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { DataTable } from "mantine-datatable";
-import { IconShield, IconUserPlus } from "@tabler/icons-react";
+import { IconCheck, IconClock, IconShield, IconUserPlus, IconX } from "@tabler/icons-react";
 import { apiRequest, ApiError } from "@/lib/api";
 import { AppShell } from "@/components/layout/app-shell";
 import { useAuth } from "@/components/providers";
@@ -47,6 +47,8 @@ export default function AdminPage() {
   const [actionFilter, setActionFilter] = React.useState("");
   const [entityFilter, setEntityFilter] = React.useState("");
   const [auditPage, setAuditPage] = React.useState(1);
+  const [pendingRoles, setPendingRoles] = React.useState<Record<string, UserRole>>({});
+  const [reviewingId, setReviewingId] = React.useState<string | null>(null);
 
   const usersQuery = useQuery<User[]>({
     queryKey: ["admin-users"],
@@ -115,6 +117,65 @@ export default function AdminPage() {
     }
   };
 
+  const handleApproveUser = async (target: User) => {
+    const chosenRole = pendingRoles[target.id] ?? "advisor";
+    setReviewingId(target.id);
+    try {
+      await apiRequest<User>(`/api/v1/users/${target.id}/approve`, {
+        method: "POST",
+        body: { role: chosenRole },
+      });
+      notifications.show({
+        title: "Access approved",
+        message: `${target.name} is now active as ${chosenRole}.`,
+        color: "green",
+      });
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-audit"] });
+    } catch (err) {
+      notifications.show({
+        title: "Approval failed",
+        message: err instanceof ApiError ? err.message : "Request failed.",
+        color: "red",
+      });
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
+  const handleRejectUser = async (target: User) => {
+    setReviewingId(target.id);
+    try {
+      await apiRequest<User>(`/api/v1/users/${target.id}/reject`, {
+        method: "POST",
+      });
+      notifications.show({
+        title: "Request rejected",
+        message: `${target.email} was rejected.`,
+        color: "orange",
+      });
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-audit"] });
+    } catch (err) {
+      notifications.show({
+        title: "Rejection failed",
+        message: err instanceof ApiError ? err.message : "Request failed.",
+        color: "red",
+      });
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
+  const pendingUsers = React.useMemo(
+    () => (usersQuery.data ?? []).filter((u) => u.status === "pending"),
+    [usersQuery.data]
+  );
+  const managedUsers = React.useMemo(
+    () => (usersQuery.data ?? []).filter((u) => u.status !== "pending"),
+    [usersQuery.data]
+  );
+
   return (
     <AppShell>
       <PageHeader
@@ -144,6 +205,112 @@ export default function AdminPage() {
         </Paper>
       ) : (
         <Stack gap="md">
+          {/* Pending Access Requests */}
+          <Card p={0} style={{ overflow: "hidden" }}>
+            <Box p="md" style={{ borderBottom: "1px solid var(--acadion-border)" }}>
+              <Group justify="space-between" align="center" gap="sm">
+                <Group gap="xs">
+                  <IconClock size={18} stroke={1.7} color="var(--acadion-primary)" />
+                  <Box>
+                    <Group gap="xs">
+                      <Title order={2}>Pending access requests</Title>
+                      <Badge
+                        size="sm"
+                        variant={pendingUsers.length > 0 ? "filled" : "light"}
+                        color={pendingUsers.length > 0 ? "orange" : "gray"}
+                      >
+                        {pendingUsers.length}
+                      </Badge>
+                    </Group>
+                    <Text fz={12} c="var(--acadion-text-secondary)">
+                      Self-registered accounts have no access until an administrator assigns a role and approves them.
+                    </Text>
+                  </Box>
+                </Group>
+              </Group>
+            </Box>
+
+            {pendingUsers.length === 0 ? (
+              <Box p="md">
+                <Text fz={13} c="var(--acadion-text-secondary)">
+                  No pending access requests right now.
+                </Text>
+              </Box>
+            ) : (
+              <Table.ScrollContainer minWidth={680}>
+                <Table highlightOnHover verticalSpacing="sm" horizontalSpacing="md">
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Applicant</Table.Th>
+                      <Table.Th>Email</Table.Th>
+                      <Table.Th>Requested</Table.Th>
+                      <Table.Th>Assign role</Table.Th>
+                      <Table.Th ta="right">Decision</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {pendingUsers.map((u) => {
+                      const assignedRole = pendingRoles[u.id] ?? "advisor";
+                      const busy = reviewingId === u.id;
+                      return (
+                        <Table.Tr key={u.id}>
+                          <Table.Td fw={500}>{u.name}</Table.Td>
+                          <Table.Td ff="monospace" fz={12} c="var(--acadion-text-secondary)">
+                            {u.email}
+                          </Table.Td>
+                          <Table.Td ff="monospace" fz={12} c="var(--acadion-text-secondary)">
+                            {u.created_at ? new Date(u.created_at).toLocaleString() : "—"}
+                          </Table.Td>
+                          <Table.Td>
+                            <Select
+                              aria-label={`Assign role for ${u.email}`}
+                              size="xs"
+                              w={160}
+                              allowDeselect={false}
+                              data={ROLE_OPTIONS}
+                              value={assignedRole}
+                              onChange={(v) => {
+                                if (v) {
+                                  setPendingRoles((prev) => ({
+                                    ...prev,
+                                    [u.id]: v as UserRole,
+                                  }));
+                                }
+                              }}
+                            />
+                          </Table.Td>
+                          <Table.Td ta="right">
+                            <Group gap="xs" justify="flex-end" wrap="nowrap">
+                              <Button
+                                size="xs"
+                                color="teal"
+                                loading={busy}
+                                leftSection={<IconCheck size={14} />}
+                                onClick={() => void handleApproveUser(u)}
+                              >
+                                Approve
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="light"
+                                color="red"
+                                loading={busy}
+                                leftSection={<IconX size={14} />}
+                                onClick={() => void handleRejectUser(u)}
+                              >
+                                Reject
+                              </Button>
+                            </Group>
+                          </Table.Td>
+                        </Table.Tr>
+                      );
+                    })}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+            )}
+          </Card>
+
           {/* Invite / Create User */}
           <Card>
             <Title order={2} mb="md">
@@ -192,7 +359,7 @@ export default function AdminPage() {
           {/* Users Table */}
           <Card p={0} style={{ overflow: "hidden" }}>
             <Box p="md" style={{ borderBottom: "1px solid var(--acadion-border)" }}>
-              <Title order={2}>Users ({usersQuery.data?.length ?? 0})</Title>
+              <Title order={2}>Users ({managedUsers.length})</Title>
             </Box>
             <Table.ScrollContainer minWidth={680}>
               <Table highlightOnHover verticalSpacing="sm" horizontalSpacing="md">
@@ -207,49 +374,71 @@ export default function AdminPage() {
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
-                  {(usersQuery.data ?? []).map((u) => (
-                    <Table.Tr key={u.id}>
-                      <Table.Td fw={500}>{u.name}</Table.Td>
-                      <Table.Td ff="monospace" fz={12} c="var(--acadion-text-secondary)">
-                        {u.email}
-                      </Table.Td>
-                      <Table.Td>
-                        <Select
-                          aria-label={`Role for ${u.email}`}
-                          size="xs"
-                          w={140}
-                          allowDeselect={false}
-                          data={[
-                            { value: "admin", label: "Admin" },
-                            { value: "advisor", label: "Advisor" },
-                            { value: "viewer", label: "Viewer" },
-                          ]}
-                          value={u.role}
-                          onChange={(v) => {
-                            if (v) void handleUpdateUser(u.id, { role: v as UserRole });
-                          }}
-                        />
-                      </Table.Td>
-                      <Table.Td>
-                        <Badge size="sm" variant="light" color={u.is_active ? "green" : "gray"}>
-                          {u.is_active ? "Active" : "Inactive"}
-                        </Badge>
-                      </Table.Td>
-                      <Table.Td ff="monospace" fz={12} c="var(--acadion-text-secondary)">
-                        {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "Never"}
-                      </Table.Td>
-                      <Table.Td ta="right">
-                        <Button
-                          variant="default"
-                          size="xs"
-                          disabled={u.id === user?.id}
-                          onClick={() => void handleUpdateUser(u.id, { is_active: !u.is_active })}
-                        >
-                          {u.is_active ? "Deactivate" : "Reactivate"}
-                        </Button>
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
+                  {managedUsers.map((u) => {
+                    const isRejected = u.status === "rejected";
+                    const statusLabel = isRejected
+                      ? "Rejected"
+                      : u.is_active
+                        ? "Active"
+                        : "Inactive";
+                    const statusColor = isRejected ? "red" : u.is_active ? "green" : "gray";
+                    return (
+                      <Table.Tr key={u.id}>
+                        <Table.Td fw={500}>{u.name}</Table.Td>
+                        <Table.Td ff="monospace" fz={12} c="var(--acadion-text-secondary)">
+                          {u.email}
+                        </Table.Td>
+                        <Table.Td>
+                          <Select
+                            aria-label={`Role for ${u.email}`}
+                            size="xs"
+                            w={140}
+                            allowDeselect={false}
+                            disabled={isRejected}
+                            data={[
+                              { value: "admin", label: "Admin" },
+                              { value: "advisor", label: "Advisor" },
+                              { value: "viewer", label: "Viewer" },
+                            ]}
+                            value={u.role}
+                            onChange={(v) => {
+                              if (v) void handleUpdateUser(u.id, { role: v as UserRole });
+                            }}
+                          />
+                        </Table.Td>
+                        <Table.Td>
+                          <Badge size="sm" variant="light" color={statusColor}>
+                            {statusLabel}
+                          </Badge>
+                        </Table.Td>
+                        <Table.Td ff="monospace" fz={12} c="var(--acadion-text-secondary)">
+                          {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "Never"}
+                        </Table.Td>
+                        <Table.Td ta="right">
+                          {isRejected ? (
+                            <Button
+                              variant="light"
+                              color="teal"
+                              size="xs"
+                              loading={reviewingId === u.id}
+                              onClick={() => void handleApproveUser(u)}
+                            >
+                              Approve
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="default"
+                              size="xs"
+                              disabled={u.id === user?.id}
+                              onClick={() => void handleUpdateUser(u.id, { is_active: !u.is_active })}
+                            >
+                              {u.is_active ? "Deactivate" : "Reactivate"}
+                            </Button>
+                          )}
+                        </Table.Td>
+                      </Table.Tr>
+                    );
+                  })}
                 </Table.Tbody>
               </Table>
             </Table.ScrollContainer>

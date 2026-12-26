@@ -70,10 +70,23 @@ def hash_refresh_token(raw_token: str) -> str:
 
 
 class LoginRateLimiter:
-    """In-memory sliding-window rate limiter for login attempts."""
+    """In-memory sliding-window rate limiter for auth endpoints."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        max_attempts: int | None = None,
+        window_seconds: int | None = None,
+    ) -> None:
         self._attempts: dict[str, deque[float]] = defaultdict(deque)
+        self._max_attempts = max_attempts
+        self._window_seconds = window_seconds
+
+    def _limits(self) -> tuple[int, int]:
+        settings = get_settings()
+        return (
+            self._max_attempts or settings.login_rate_limit_max_attempts,
+            self._window_seconds or settings.login_rate_limit_window_seconds,
+        )
 
     def _prune(self, key: str, now: float, window_seconds: int) -> deque[float]:
         bucket = self._attempts[key]
@@ -83,15 +96,15 @@ class LoginRateLimiter:
         return bucket
 
     def check_allowed(self, key: str) -> bool:
-        settings = get_settings()
+        max_attempts, window_seconds = self._limits()
         now = time.monotonic()
-        bucket = self._prune(key, now, settings.login_rate_limit_window_seconds)
-        return len(bucket) < settings.login_rate_limit_max_attempts
+        bucket = self._prune(key, now, window_seconds)
+        return len(bucket) < max_attempts
 
     def record_failure(self, key: str) -> None:
-        settings = get_settings()
+        _, window_seconds = self._limits()
         now = time.monotonic()
-        bucket = self._prune(key, now, settings.login_rate_limit_window_seconds)
+        bucket = self._prune(key, now, window_seconds)
         bucket.append(now)
 
     def reset(self, key: str) -> None:
@@ -102,3 +115,4 @@ class LoginRateLimiter:
 
 
 login_rate_limiter = LoginRateLimiter()
+signup_rate_limiter = LoginRateLimiter(max_attempts=5, window_seconds=600)
