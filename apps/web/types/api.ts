@@ -1,6 +1,14 @@
 export type UserRole = "admin" | "advisor" | "viewer";
 export type RiskLevel = "low" | "medium" | "high";
-export type ServableModelKey = "lightgbm" | "ensemble" | "mlp" | "tabular_resnet";
+export type ServableModelKey =
+  | "lightgbm"
+  | "ensemble"
+  | "mlp"
+  | "tabular_resnet"
+  | "confirmed_lightgbm"
+  | "confirmed_ensemble";
+export type PredictionMode = "all_students" | "confirmed_outcomes";
+export type PredictedLabel = "Not Dropout" | "Dropout" | "Graduate";
 export type CaseStatus = "new" | "contacted" | "in_progress" | "resolved" | "dropped_out";
 export type BatchJobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 
@@ -113,7 +121,7 @@ export interface EnrichedPrediction {
   model: ServableModelKey;
   model_version: string;
   predicted_class: 0 | 1;
-  predicted_label: "Not Dropout" | "Dropout";
+  predicted_label: PredictedLabel;
   dropout_probability: number;
   not_dropout_probability: number;
   threshold: number;
@@ -143,7 +151,7 @@ export interface WhatIfSnapshot {
   dropout_probability: number;
   not_dropout_probability: number;
   predicted_class: 0 | 1;
-  predicted_label: "Not Dropout" | "Dropout";
+  predicted_label: PredictedLabel;
   risk_level: RiskLevel;
   reasons: ReasonItem[];
   interventions: InterventionItem[];

@@ -127,14 +127,28 @@ export const MODEL_DISPLAY_NAMES: Record<ServableModelKey, string> = {
   ensemble: "Weighted Ensemble",
   mlp: "Regularized Tabular MLP",
   tabular_resnet: "Tabular ResNet",
+  confirmed_ensemble: "Confirmed Ensemble",
+  confirmed_lightgbm: "Confirmed LightGBM",
 };
 
 export const MODEL_SHORT_DESC: Record<ServableModelKey, string> = {
-  lightgbm: "Production · 89.5% Acc · 0.939 AUC",
-  ensemble: "4-Model Blend · 89.3% Acc · 0.938 AUC",
-  mlp: "PyTorch Neural Net · 88.6% Acc · 0.937 AUC",
-  tabular_resnet: "PyTorch Entity-Emb · 88.8% Acc · 0.932 AUC",
+  lightgbm: "All Students · 89.5% Acc · 0.939 AUC",
+  ensemble: "All Students · 89.3% Acc · 0.938 AUC",
+  mlp: "All Students · 88.6% Acc · 0.937 AUC",
+  tabular_resnet: "All Students · 88.8% Acc · 0.932 AUC",
+  confirmed_ensemble: "Confirmed (Dropout vs Graduate) · 93.8% Acc · 0.976 AUC",
+  confirmed_lightgbm: "Confirmed (Dropout vs Graduate) · 93.7% Acc · 0.974 AUC",
 };
+
+export function isConfirmedModel(model: string): boolean {
+  return model === "confirmed_lightgbm" || model === "confirmed_ensemble";
+}
+
+export function getPredictEndpoint(model: ServableModelKey): string {
+  if (model === "confirmed_ensemble") return "/api/v1/predict/confirmed/ensemble";
+  if (model === "confirmed_lightgbm") return "/api/v1/predict/confirmed/lightgbm";
+  return `/api/v1/predict/${model}`;
+}
 
 export const RISK_LABELS: Record<RiskLevel, string> = {
   low: "Low risk",

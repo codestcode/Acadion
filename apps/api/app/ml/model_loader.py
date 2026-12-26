@@ -119,6 +119,19 @@ class ModelRegistry:
         self.loaded_at["lightgbm"] = now
         self.bundles["ensemble"] = self._load_ensemble(artifacts_dir)
         self.loaded_at["ensemble"] = now
+        self.bundles["confirmed_lightgbm"] = self._load_confirmed_lightgbm(artifacts_dir)
+        self.loaded_at["confirmed_lightgbm"] = now
+        self.bundles["confirmed_ensemble"] = self._load_confirmed_ensemble(artifacts_dir)
+        self.loaded_at["confirmed_ensemble"] = now
+
+    @staticmethod
+    def _patch_sklearn_lr(bundle: dict[str, Any]) -> dict[str, Any]:
+        # Compatibility shim if pickled with sklearn >=1.8 and loaded on sklearn 1.7.x
+        for fold in bundle.get("components", {}).get("logistic_regression", []):
+            clf = fold["model"].named_steps.get("clf")
+            if clf is not None and not hasattr(clf, "multi_class"):
+                clf.multi_class = "auto"
+        return bundle
 
     def _load_lightgbm(self, artifacts_dir: Path) -> dict[str, Any]:
         model_path = artifacts_dir / "lightgbm" / "model.joblib"
@@ -130,7 +143,19 @@ class ModelRegistry:
         model_path = artifacts_dir / "ensemble" / "ensemble_bundle.joblib"
         if not model_path.exists():
             raise FileNotFoundError(f"Weighted Ensemble artifact missing at {model_path}")
+        return self._patch_sklearn_lr(joblib.load(model_path))
+
+    def _load_confirmed_lightgbm(self, artifacts_dir: Path) -> dict[str, Any]:
+        model_path = artifacts_dir / "confirmed_lightgbm" / "model.joblib"
+        if not model_path.exists():
+            raise FileNotFoundError(f"Confirmed LightGBM artifact missing at {model_path}")
         return joblib.load(model_path)
+
+    def _load_confirmed_ensemble(self, artifacts_dir: Path) -> dict[str, Any]:
+        model_path = artifacts_dir / "confirmed_ensemble" / "ensemble_bundle.joblib"
+        if not model_path.exists():
+            raise FileNotFoundError(f"Confirmed Ensemble artifact missing at {model_path}")
+        return self._patch_sklearn_lr(joblib.load(model_path))
 
     def _load_mlp(self, artifacts_dir: Path) -> dict[str, Any]:
         model_path = artifacts_dir / "mlp" / "model.pth"

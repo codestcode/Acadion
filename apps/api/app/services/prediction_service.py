@@ -19,15 +19,36 @@ MODEL_ALIASES: dict[str, str] = {
     "tabular_resnet": "tabular_resnet",
     "tabular-resnet": "tabular_resnet",
     "resnet": "tabular_resnet",
+    "confirmed_lightgbm": "confirmed_lightgbm",
+    "confirmed-lightgbm": "confirmed_lightgbm",
+    "confirmed/lightgbm": "confirmed_lightgbm",
+    "confirmed_ensemble": "confirmed_ensemble",
+    "confirmed-ensemble": "confirmed_ensemble",
+    "confirmed/ensemble": "confirmed_ensemble",
 }
 
-SERVABLE_MODELS: tuple[str, ...] = ("lightgbm", "ensemble", "mlp", "tabular_resnet")
+SERVABLE_MODELS: tuple[str, ...] = (
+    "lightgbm",
+    "ensemble",
+    "mlp",
+    "tabular_resnet",
+    "confirmed_lightgbm",
+    "confirmed_ensemble",
+)
+
+COMPARE_MODELS: tuple[str, ...] = ("lightgbm", "ensemble", "mlp", "tabular_resnet")
 
 _PREDICTORS: dict[str, Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]] = {
     "lightgbm": predict_lightgbm,
     "ensemble": predict_ensemble,
     "mlp": predict_mlp,
     "tabular_resnet": predict_tabular_resnet,
+    "confirmed_lightgbm": lambda rec, bundle: predict_lightgbm(
+        rec, bundle, model_name="confirmed_lightgbm"
+    ),
+    "confirmed_ensemble": lambda rec, bundle: predict_ensemble(
+        rec, bundle, model_name="confirmed_ensemble"
+    ),
 }
 
 
@@ -82,8 +103,8 @@ class PredictionService:
         return predictor(features.to_uci_record(), self._registry.get(key))
 
     def predict_all(self, features: StudentFeaturesRequest) -> list[dict[str, Any]]:
-        """Run all 4 servable models on the same student."""
-        return [self.predict(model_name, features) for model_name in SERVABLE_MODELS]
+        """Run all 4 All-Students servable models on the same student."""
+        return [self.predict(model_name, features) for model_name in COMPARE_MODELS]
 
 
 prediction_service = PredictionService(registry)

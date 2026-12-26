@@ -112,11 +112,23 @@ const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
   "/about": "navAbout",
 };
 
-const MODEL_SELECT_DATA: Array<{ value: ServableModelKey; label: string }> = [
-  { value: "lightgbm", label: MODEL_DISPLAY_NAMES.lightgbm },
-  { value: "ensemble", label: MODEL_DISPLAY_NAMES.ensemble },
-  { value: "mlp", label: MODEL_DISPLAY_NAMES.mlp },
-  { value: "tabular_resnet", label: MODEL_DISPLAY_NAMES.tabular_resnet },
+const MODEL_SELECT_DATA = [
+  {
+    group: "All Students (89.5% Acc)",
+    items: [
+      { value: "lightgbm", label: MODEL_DISPLAY_NAMES.lightgbm },
+      { value: "ensemble", label: MODEL_DISPLAY_NAMES.ensemble },
+      { value: "mlp", label: MODEL_DISPLAY_NAMES.mlp },
+      { value: "tabular_resnet", label: MODEL_DISPLAY_NAMES.tabular_resnet },
+    ],
+  },
+  {
+    group: "Confirmed Outcomes (93.8% Acc)",
+    items: [
+      { value: "confirmed_ensemble", label: `${MODEL_DISPLAY_NAMES.confirmed_ensemble} (93.8%)` },
+      { value: "confirmed_lightgbm", label: `${MODEL_DISPLAY_NAMES.confirmed_lightgbm} (93.7%)` },
+    ],
+  },
 ];
 
 function AcadionLogoMark() {

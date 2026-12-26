@@ -11,6 +11,7 @@ from app.ml.features import UCI_COLUMN_TO_FIELD
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 NN_PARITY_PATH = FIXTURES_DIR / "nn_parity_samples.json"
 TRAD_PARITY_PATH = FIXTURES_DIR / "traditional_parity_samples.json"
+CONFIRMED_PARITY_PATH = FIXTURES_DIR / "confirmed_parity_samples.json"
 PARITY_TOLERANCE = 1e-5
 
 
@@ -72,6 +73,31 @@ def test_parity_with_notebook_lightgbm_and_ensemble(
             assert data["model"] == key
             assert abs(data["dropout_probability"] - sample["expected"][key]["dropout_probability"]) < PARITY_TOLERANCE
             assert data["predicted_class"] == sample["expected"][key]["predicted_class"]
+
+
+def test_parity_with_notebook_confirmed_models(
+    client: TestClient, advisor_headers: dict[str, str]
+) -> None:
+    assert CONFIRMED_PARITY_PATH.exists(), f"Missing confirmed parity samples at {CONFIRMED_PARITY_PATH}"
+    samples = json.loads(CONFIRMED_PARITY_PATH.read_text(encoding="utf-8"))
+    assert len(samples) >= 5
+
+    for sample in samples:
+        payload = _uci_to_api_payload(sample["features"])
+        for endpoint, key in [
+            ("/predict/confirmed/lightgbm", "confirmed_lightgbm"),
+            ("/predict/confirmed/ensemble", "confirmed_ensemble"),
+            ("/api/v1/predict/confirmed/lightgbm", "confirmed_lightgbm"),
+            ("/api/v1/predict/confirmed/ensemble", "confirmed_ensemble"),
+        ]:
+            resp = client.post(endpoint, json=payload, headers=advisor_headers)
+            assert resp.status_code == 200, resp.text
+            data = resp.json()
+            assert data["model"] == key
+            expected = sample["expected"][key]
+            assert abs(data["dropout_probability"] - expected["dropout_probability"]) < PARITY_TOLERANCE
+            assert data["predicted_class"] == expected["predicted_class"]
+            assert data["predicted_label"] == ("Dropout" if data["predicted_class"] == 1 else "Graduate")
 
 
 def test_edge_case_zero_enrolled_and_unseen_categories(

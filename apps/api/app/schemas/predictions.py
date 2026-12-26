@@ -27,13 +27,24 @@ class FeatureContributionItem(BaseModel):
     direction: Literal["risk", "protective"]
 
 
+ModelNameLiteral = Literal[
+    "mlp",
+    "tabular_resnet",
+    "lightgbm",
+    "ensemble",
+    "confirmed_lightgbm",
+    "confirmed_ensemble",
+]
+PredictedLabelLiteral = Literal["Not Dropout", "Dropout", "Graduate"]
+
+
 class EnrichedPredictionResponse(BaseModel):
     prediction_id: str | None = None
     student_id: str | None = None
-    model: Literal["mlp", "tabular_resnet", "lightgbm", "ensemble"]
+    model: ModelNameLiteral
     model_version: str
     predicted_class: Literal[0, 1]
-    predicted_label: Literal["Not Dropout", "Dropout"]
+    predicted_label: PredictedLabelLiteral
     dropout_probability: float = Field(..., ge=0.0, le=1.0)
     not_dropout_probability: float = Field(..., ge=0.0, le=1.0)
     threshold: float = Field(..., ge=0.0, le=1.0)
@@ -69,14 +80,14 @@ class WhatIfSnapshot(BaseModel):
     dropout_probability: float = Field(..., ge=0.0, le=1.0)
     not_dropout_probability: float = Field(..., ge=0.0, le=1.0)
     predicted_class: Literal[0, 1]
-    predicted_label: Literal["Not Dropout", "Dropout"]
+    predicted_label: PredictedLabelLiteral
     risk_level: RiskLevel
     reasons: list[ReasonItem]
     interventions: list[InterventionItem]
 
 
 class WhatIfResponse(BaseModel):
-    model: Literal["mlp", "tabular_resnet", "lightgbm", "ensemble"]
+    model: ModelNameLiteral
     before: WhatIfSnapshot
     after: WhatIfSnapshot
     delta_probability: float

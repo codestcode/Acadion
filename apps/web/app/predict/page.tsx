@@ -45,8 +45,11 @@ import { apiRequest, ApiError } from "@/lib/api";
 import {
   APPLICATION_MODE_LABELS,
   COURSE_LABELS,
+  getPredictEndpoint,
+  isConfirmedModel,
   MARITAL_STATUS_LABELS,
   MODEL_DISPLAY_NAMES,
+  MODEL_SHORT_DESC,
   NATIONALITY_LABELS,
   PARENT_OCCUPATION_LABELS,
   PARENT_QUALIFICATION_LABELS,
@@ -69,6 +72,8 @@ import type {
   CompareModelsResponse,
   EnrichedPrediction,
   PaginatedStudents,
+  PredictionMode,
+  ServableModelKey,
   StudentFeatures,
 } from "@/types/api";
 
@@ -153,7 +158,21 @@ const SECTION_ANCHORS = [
 
 export default function PredictStudentPage() {
   const { user } = useAuth();
-  const { activeModel, demoMode } = useUiPrefs();
+  const { activeModel, setActiveModel, demoMode } = useUiPrefs();
+
+  const predictionMode: PredictionMode = isConfirmedModel(activeModel)
+    ? "confirmed_outcomes"
+    : "all_students";
+
+  const handleModeChange = (mode: PredictionMode) => {
+    setPrediction(null);
+    setComparison(null);
+    if (mode === "confirmed_outcomes") {
+      if (!isConfirmedModel(activeModel)) setActiveModel("confirmed_ensemble");
+    } else {
+      if (isConfirmedModel(activeModel)) setActiveModel("lightgbm");
+    }
+  };
 
   const [includeShap, setIncludeShap] = React.useState(true);
   const [prediction, setPrediction] = React.useState<EnrichedPrediction | null>(null);
@@ -248,7 +267,7 @@ export default function PredictStudentPage() {
     try {
       const explainParam = includeShap && activeModel === "lightgbm" ? "true" : "false";
       const res = await apiRequest<EnrichedPrediction>(
-        `/api/v1/predict/${activeModel}?explain=${explainParam}`,
+        `${getPredictEndpoint(activeModel)}?explain=${explainParam}`,
         { method: "POST", body: values }
       );
       setPrediction(res);
@@ -294,7 +313,7 @@ export default function PredictStudentPage() {
     try {
       const explainParam = includeShap && activeModel === "lightgbm" ? "true" : "false";
       const res = await apiRequest<EnrichedPrediction>(
-        `/api/v1/predict/${activeModel}?save=true&student_id=${encodeURIComponent(targetStudentId)}&explain=${explainParam}`,
+        `${getPredictEndpoint(activeModel)}?save=true&student_id=${encodeURIComponent(targetStudentId)}&explain=${explainParam}`,
         { method: "POST", body: form.getValues() }
       );
       setPrediction(res);
@@ -401,10 +420,74 @@ export default function PredictStudentPage() {
       )}
 
       <Grid gutter="md" align="flex-start">
-        {/* Left Column (8/12 on 1440, 7/12 on 1024): Section Navigator + 4 Scrolling Section Cards + Sticky Action Bar */}
+        {/* Left Column (8/12 on 1440, 7/12 on 1024): Prediction Mode + Section Navigator + 4 Scrolling Section Cards + Sticky Action Bar */}
         <Grid.Col span={{ base: 12, md: 7, lg: 8 }}>
           <form onSubmit={form.handleSubmit(runPrediction)}>
             <Stack gap="md">
+              {/* Prediction Mode Switcher (All Students vs Confirmed Outcomes) */}
+              <Card p="md">
+                <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
+                  <Box style={{ flex: 1, minWidth: 260 }}>
+                    <Group gap="xs" mb={6}>
+                      <Text fz={12} fw={600} tt="uppercase" c="var(--acadion-text-secondary)">
+                        Prediction Mode
+                      </Text>
+                      <Badge
+                        size="xs"
+                        variant="light"
+                        color={predictionMode === "confirmed_outcomes" ? "green" : "cobalt"}
+                      >
+                        {predictionMode === "confirmed_outcomes"
+                          ? "93.80% Acc · 0.976 AUC"
+                          : "89.49% Acc · 0.939 AUC"}
+                      </Badge>
+                    </Group>
+                    <SegmentedControl
+                      fullWidth
+                      size="sm"
+                      value={predictionMode}
+                      onChange={(v) => handleModeChange(v as PredictionMode)}
+                      data={[
+                        {
+                          value: "all_students",
+                          label: "All Students (Dropout vs. Not Dropout)",
+                        },
+                        {
+                          value: "confirmed_outcomes",
+                          label: "Confirmed Outcomes (Dropout vs. Graduate)",
+                        },
+                      ]}
+                    />
+                  </Box>
+
+                  <Select
+                    label="Model"
+                    w={240}
+                    allowDeselect={false}
+                    value={activeModel}
+                    onChange={(v) => {
+                      if (v) setActiveModel(v as ServableModelKey);
+                    }}
+                    data={
+                      predictionMode === "confirmed_outcomes"
+                        ? [
+                            { value: "confirmed_ensemble", label: "Confirmed Ensemble (93.8%)" },
+                            { value: "confirmed_lightgbm", label: "Confirmed LightGBM (93.7%)" },
+                          ]
+                        : [
+                            { value: "lightgbm", label: "LightGBM (89.5%)" },
+                            { value: "ensemble", label: "Weighted Ensemble (89.3%)" },
+                            { value: "tabular_resnet", label: "Tabular ResNet (88.8%)" },
+                            { value: "mlp", label: "Regularized MLP (88.6%)" },
+                          ]
+                    }
+                  />
+                </Group>
+                <Text fz={12} c="var(--acadion-text-secondary)" mt={8}>
+                  {MODEL_SHORT_DESC[activeModel]}
+                </Text>
+              </Card>
+
               {/* Section Navigator (Full labels, single row at 1440, zero truncation) */}
               <Paper
                 withBorder
@@ -1301,8 +1384,17 @@ export default function PredictStudentPage() {
               /* State 3: Result */
               <Card>
                 <Stack gap="md">
-                  <Group justify="space-between" align="center">
-                    <RiskBadge level={prediction.risk_level} size="md" />
+                  <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                    <Group gap="xs">
+                      <RiskBadge level={prediction.risk_level} size="md" />
+                      <Badge
+                        size="md"
+                        variant="light"
+                        color={prediction.predicted_class === 1 ? "red" : "green"}
+                      >
+                        {prediction.predicted_label}
+                      </Badge>
+                    </Group>
                     <Text fz={12} c="var(--acadion-text-secondary)">
                       {MODEL_DISPLAY_NAMES[prediction.model]}
                     </Text>
@@ -1336,7 +1428,7 @@ export default function PredictStudentPage() {
                     </Box>
                     <Box ta="center" style={{ borderLeft: "1px solid var(--acadion-border)" }}>
                       <Text fz={11} tt="uppercase" c="var(--acadion-text-secondary)">
-                        Not Dropout
+                        {isConfirmedModel(prediction.model) ? "Graduate" : "Not Dropout"}
                       </Text>
                       <Text fz={16} fw={600} className="tabular-nums">
                         {formatPct(prediction.not_dropout_probability, 1)}

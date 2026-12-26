@@ -30,9 +30,16 @@ class ConfigResponse(BaseModel):
 class LegacyPredictionResponse(BaseModel):
     """Exact backward-compatible response shape for legacy POST /predict/{model} aliases."""
 
-    model: Literal["mlp", "tabular_resnet", "lightgbm", "ensemble"]
+    model: Literal[
+        "mlp",
+        "tabular_resnet",
+        "lightgbm",
+        "ensemble",
+        "confirmed_lightgbm",
+        "confirmed_ensemble",
+    ]
     predicted_class: Literal[0, 1]
-    predicted_label: Literal["Not Dropout", "Dropout"]
+    predicted_label: Literal["Not Dropout", "Dropout", "Graduate"]
     dropout_probability: float = Field(..., ge=0.0, le=1.0)
     not_dropout_probability: float = Field(..., ge=0.0, le=1.0)
     threshold: float = Field(..., ge=0.0, le=1.0)

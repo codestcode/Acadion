@@ -141,3 +141,27 @@ def legacy_predict_ensemble(
     _user: User = Depends(require_roles("admin", "advisor")),
 ) -> LegacyPredictionResponse:
     return _run_legacy_predict("ensemble", payload)
+
+
+@app.post(
+    "/predict/confirmed/lightgbm",
+    response_model=LegacyPredictionResponse,
+    tags=["Legacy Aliases"],
+)
+def legacy_predict_confirmed_lightgbm(
+    payload: StudentFeaturesRequest,
+    _user: User = Depends(require_roles("admin", "advisor")),
+) -> LegacyPredictionResponse:
+    return _run_legacy_predict("confirmed_lightgbm", payload)
+
+
+@app.post(
+    "/predict/confirmed/ensemble",
+    response_model=LegacyPredictionResponse,
+    tags=["Legacy Aliases"],
+)
+def legacy_predict_confirmed_ensemble(
+    payload: StudentFeaturesRequest,
+    _user: User = Depends(require_roles("admin", "advisor")),
+) -> LegacyPredictionResponse:
+    return _run_legacy_predict("confirmed_ensemble", payload)

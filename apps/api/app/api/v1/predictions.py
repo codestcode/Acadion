@@ -180,6 +180,48 @@ def simulate_whatif(
     )
 
 
+@router.post("/confirmed/lightgbm", response_model=EnrichedPredictionResponse)
+def predict_confirmed_lightgbm(
+    payload: StudentFeaturesRequest,
+    explain: bool = Query(default=False, description="Include SHAP feature contributions when available"),
+    save: bool = Query(default=False, description="Persist immutable prediction for student_id"),
+    student_id: str | None = Query(default=None, description="Target student UUID when save=true"),
+    current_user: User = Depends(require_roles("admin", "advisor")),
+    db: Session = Depends(get_db),
+) -> EnrichedPredictionResponse:
+    """Predict Dropout vs. Graduate (Confirmed Outcomes — 93.66% Test Acc) using 5-fold LightGBM."""
+    return predict_single(
+        model="confirmed_lightgbm",
+        payload=payload,
+        explain=explain,
+        save=save,
+        student_id=student_id,
+        current_user=current_user,
+        db=db,
+    )
+
+
+@router.post("/confirmed/ensemble", response_model=EnrichedPredictionResponse)
+def predict_confirmed_ensemble(
+    payload: StudentFeaturesRequest,
+    explain: bool = Query(default=False, description="Include SHAP feature contributions when available"),
+    save: bool = Query(default=False, description="Persist immutable prediction for student_id"),
+    student_id: str | None = Query(default=None, description="Target student UUID when save=true"),
+    current_user: User = Depends(require_roles("admin", "advisor")),
+    db: Session = Depends(get_db),
+) -> EnrichedPredictionResponse:
+    """Predict Dropout vs. Graduate (Confirmed Outcomes — 93.80% Test Acc) using 4-model Weighted Ensemble."""
+    return predict_single(
+        model="confirmed_ensemble",
+        payload=payload,
+        explain=explain,
+        save=save,
+        student_id=student_id,
+        current_user=current_user,
+        db=db,
+    )
+
+
 @router.post("/{model}", response_model=EnrichedPredictionResponse)
 def predict_single(
     model: str,
