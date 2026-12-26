@@ -49,7 +49,7 @@ import {
   IconUsers,
 } from "@tabler/icons-react";
 import { apiRequest, ApiError } from "@/lib/api";
-import { COURSE_LABELS, getCourseLabel, RISK_LABELS } from "@/lib/labels";
+import { COURSE_LABELS, getCourseLabel, getRiskLabel } from "@/lib/labels";
 import { formatPct, maskStudentId } from "@/lib/risk";
 import { AppShell } from "@/components/layout/app-shell";
 import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
@@ -80,7 +80,7 @@ export default function OverviewPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { demoMode, setDemoMode, maskIds } = useUiPrefs();
+  const { activeModel, demoMode, setDemoMode, maskIds } = useUiPrefs();
   const { t, locale } = useI18n();
   const isAr = locale === "ar";
   const canWrite = user?.role === "admin" || user?.role === "advisor";
@@ -125,10 +125,11 @@ export default function OverviewPage() {
   }, [demoMode]);
 
   const overviewQuery = useQuery<AnalyticsOverview>({
-    queryKey: ["analytics-overview", selectedCohortId, demoMode],
+    queryKey: ["analytics-overview", selectedCohortId, demoMode, activeModel],
     queryFn: () => {
       const params = new URLSearchParams();
       params.set("is_demo", String(demoMode));
+      params.set("model", activeModel);
       if (selectedCohortId) params.set("cohort_id", selectedCohortId);
       return apiRequest<AnalyticsOverview>(`/api/v1/analytics/overview?${params.toString()}`);
     },
@@ -230,7 +231,7 @@ export default function OverviewPage() {
   ];
 
   const donutData = (overview?.risk_distribution ?? []).map((item) => ({
-    name: RISK_LABELS[item.risk_level],
+    name: getRiskLabel(item.risk_level, locale),
     value: item.count,
     color:
       item.risk_level === "high"
@@ -240,13 +241,13 @@ export default function OverviewPage() {
           : "var(--acadion-risk-low)",
   }));
 
-  const courseBarData = (overview?.risk_by_course ?? []).slice(0, 7).map((item) => ({
-    course:
-      getCourseLabel(item.course).length > 22
-        ? `${getCourseLabel(item.course).slice(0, 21)}…`
-        : getCourseLabel(item.course),
-    "Avg risk %": Number((item.average_risk * 100).toFixed(1)),
-  }));
+  const courseBarData = (overview?.risk_by_course ?? []).slice(0, 7).map((item) => {
+    const label = getCourseLabel(item.course, locale);
+    return {
+      course: label.length > 22 ? `${label.slice(0, 21)}…` : label,
+      "Avg risk %": Number((item.average_risk * 100).toFixed(1)),
+    };
+  });
 
   const screenedPct =
     overview && overview.total_students > 0
@@ -411,6 +412,241 @@ export default function OverviewPage() {
       {/* Active Dashboard */}
       {overview && cohorts.length > 0 && (
         <Stack gap="md">
+          {/* Task 5: Signature Halden Petrol Hero Slab (7/12) + Segmented Tier Breakdown (5/12) */}
+          <Grid gutter="md">
+            <Grid.Col span={{ base: 12, lg: 7 }}>
+              <Card h="100%" p={24} className="hd-hero-slab">
+                <Grid gutter="lg" align="stretch" h="100%">
+                  <Grid.Col span={{ base: 12, sm: 8 }}>
+                    <Stack justify="space-between" h="100%" gap="md">
+                      <Box>
+                        <Text fz={13} fw={700} c="#C5E0E1">
+                          {t("kpiAnalyzed")}
+                        </Text>
+                        <Group gap="sm" align="baseline" mt={8}>
+                          <Text
+                            fz={{ base: 44, sm: 54 }}
+                            fw={800}
+                            lh={1}
+                            c="#FFFFFF"
+                            className="tabular-nums"
+                            style={{ letterSpacing: "-0.045em" }}
+                          >
+                            {overview.screened_students}
+                          </Text>
+                          <Box
+                            px={8}
+                            py={2}
+                            style={{
+                              borderRadius: 6,
+                              backgroundColor: "#A9F0C8",
+                              color: "#0B2B1A",
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {screenedPct}% {isAr ? "مفحوص" : "screened"}
+                          </Box>
+                        </Group>
+                        <Text fz={13} c="#C5E0E1" mt={8}>
+                          {overview.total_students} {t("kpiTotalEnrolled")} ·{" "}
+                          {overview.active_model.display_name}
+                        </Text>
+                      </Box>
+
+                      <Box>
+                        <Box
+                          h={10}
+                          style={{
+                            borderRadius: 999,
+                            backgroundColor: "rgba(238, 247, 247, 0.14)",
+                            overflow: "hidden",
+                          }}
+                        >
+                          <Box
+                            h="100%"
+                            style={{
+                              width: `${Math.max(
+                                4,
+                                Math.min(100, Math.round((1 - (overview.average_cohort_risk ?? 0)) * 100))
+                              )}%`,
+                              borderRadius: 999,
+                              background: "linear-gradient(90deg, #55B4BC, #C6F1F3)",
+                            }}
+                          />
+                        </Box>
+                        <Group justify="space-between" mt={8}>
+                          <Text fz={13} c="#C5E0E1" className="tabular-nums">
+                            <Text span fw={700} c="#FFFFFF">
+                              {retentionPct !== null ? `${retentionPct.toFixed(1)}%` : "—"}
+                            </Text>{" "}
+                            {isAr ? "مؤشر الاستبقاء المتوقع" : "projected retention index"}
+                          </Text>
+                          <Text fz={13} c="#C5E0E1" className="tabular-nums">
+                            {overview.high_risk_count} {isAr ? "مصنّف ≥ 70%" : "flagged ≥ 70%"}
+                          </Text>
+                        </Group>
+                      </Box>
+                    </Stack>
+                  </Grid.Col>
+
+                  <Grid.Col
+                    span={{ base: 12, sm: 4 }}
+                    style={{
+                      borderInlineStart: "1px solid rgba(238, 247, 247, 0.16)",
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Stack gap="sm" pl={{ base: 0, sm: "md" }}>
+                      <Box pb="xs" style={{ borderBottom: "1px solid rgba(238, 247, 247, 0.12)" }}>
+                        <Text fz={12} fw={600} c="#C5E0E1">
+                          {t("kpiHighRisk")}
+                        </Text>
+                        <Text fz={24} fw={800} c="#FFFFFF" className="tabular-nums" lh={1.15}>
+                          {overview.high_risk_count}{" "}
+                          <Text span fz={13} fw={700} c="#F08080">
+                            ({overview.high_risk_percentage.toFixed(1)}%)
+                          </Text>
+                        </Text>
+                      </Box>
+                      <Box pb="xs" style={{ borderBottom: "1px solid rgba(238, 247, 247, 0.12)" }}>
+                        <Text fz={12} fw={600} c="#C5E0E1">
+                          {t("kpiAvgRisk")}
+                        </Text>
+                        <Text fz={24} fw={800} c="#FFFFFF" className="tabular-nums" lh={1.15}>
+                          {overview.average_cohort_risk !== null
+                            ? formatPct(overview.average_cohort_risk, 1)
+                            : "—"}
+                        </Text>
+                      </Box>
+                      <Box>
+                        <Text fz={12} fw={600} c="#C5E0E1">
+                          {t("kpiActiveModel")}
+                        </Text>
+                        <Text fz={18} fw={800} c="#FFFFFF" className="tabular-nums" lh={1.2}>
+                          {overview.active_model.test_accuracy
+                            ? `${(overview.active_model.test_accuracy * 100).toFixed(1)}% Acc`
+                            : overview.active_model.display_name}
+                        </Text>
+                        <Text fz={11.5} c="#C5E0E1" className="tabular-nums">
+                          {overview.active_model.test_roc_auc
+                            ? `${overview.active_model.test_roc_auc.toFixed(3)} ROC-AUC`
+                            : "Verified"}
+                        </Text>
+                      </Box>
+                    </Stack>
+                  </Grid.Col>
+                </Grid>
+              </Card>
+            </Grid.Col>
+
+            <Grid.Col span={{ base: 12, lg: 5 }}>
+              <Card h="100%" p={24}>
+                <Stack justify="space-between" h="100%" gap="md">
+                  <Box>
+                    <Group justify="space-between" align="center">
+                      <Title order={2}>
+                        {isAr ? "توزيع مستويات الخطورة" : "Cohort Tier Breakdown"}
+                      </Title>
+                      <Button
+                        component={Link}
+                        href="/cases"
+                        variant="subtle"
+                        size="compact-xs"
+                        px={4}
+                      >
+                        {t("navCases")} →
+                      </Button>
+                    </Group>
+                    <Text fz={12.5} c="var(--acadion-text-secondary)" mt={2}>
+                      {t("cohortRiskIndexDesc")}
+                    </Text>
+
+                    <Box
+                      mt="md"
+                      h={28}
+                      style={{
+                        display: "flex",
+                        gap: 3,
+                        borderRadius: 10,
+                        overflow: "hidden",
+                      }}
+                    >
+                      <Box
+                        style={{
+                          flexGrow: Math.max(0.1, overview.low_risk_count),
+                          backgroundColor: "var(--acadion-risk-low)",
+                        }}
+                      />
+                      <Box
+                        style={{
+                          flexGrow: Math.max(0.1, overview.medium_risk_count),
+                          backgroundColor: "var(--acadion-risk-medium)",
+                        }}
+                      />
+                      <Box
+                        style={{
+                          flexGrow: Math.max(0.1, overview.high_risk_count),
+                          backgroundColor: "var(--acadion-risk-high)",
+                        }}
+                      />
+                    </Box>
+                  </Box>
+
+                  <SimpleGrid cols={3} spacing="sm">
+                    <Box
+                      p="sm"
+                      style={{
+                        borderRadius: 12,
+                        backgroundColor: "var(--acadion-surface-subtle)",
+                        border: "1px solid var(--acadion-border)",
+                      }}
+                    >
+                      <Text fz={11.5} fw={600} c="var(--acadion-text-secondary)">
+                        {t("lowRisk")}
+                      </Text>
+                      <Text fz={22} fw={800} c="var(--acadion-risk-low-text)" className="tabular-nums">
+                        {overview.low_risk_count}
+                      </Text>
+                    </Box>
+                    <Box
+                      p="sm"
+                      style={{
+                        borderRadius: 12,
+                        backgroundColor: "var(--acadion-surface-subtle)",
+                        border: "1px solid var(--acadion-border)",
+                      }}
+                    >
+                      <Text fz={11.5} fw={600} c="var(--acadion-text-secondary)">
+                        {t("mediumRisk")}
+                      </Text>
+                      <Text fz={22} fw={800} c="var(--acadion-risk-medium-text)" className="tabular-nums">
+                        {overview.medium_risk_count}
+                      </Text>
+                    </Box>
+                    <Box
+                      p="sm"
+                      style={{
+                        borderRadius: 12,
+                        backgroundColor: "var(--acadion-surface-subtle)",
+                        border: "1px solid var(--acadion-border)",
+                      }}
+                    >
+                      <Text fz={11.5} fw={600} c="var(--acadion-text-secondary)">
+                        {t("highRisk")}
+                      </Text>
+                      <Text fz={22} fw={800} c="var(--acadion-risk-high-text)" className="tabular-nums">
+                        {overview.high_risk_count}
+                      </Text>
+                    </Box>
+                  </SimpleGrid>
+                </Stack>
+              </Card>
+            </Grid.Col>
+          </Grid>
+
           {/* BoardUI Stat-Cards Row with Animated Count-Up */}
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
             <AnimatedStatCard
@@ -639,7 +875,7 @@ export default function OverviewPage() {
                                   : "var(--acadion-risk-low)",
                           }}
                         />
-                        <Text fz={12}>{RISK_LABELS[item.risk_level]}</Text>
+                        <Text fz={12}>{getRiskLabel(item.risk_level, locale)}</Text>
                       </Group>
                       <Text fz={12} fw={600} className="tabular-nums">
                         {item.count} ({item.percentage.toFixed(0)}%)
@@ -895,7 +1131,7 @@ export default function OverviewPage() {
                   accessor: "course",
                   title: "Course",
                   hidden: hiddenCols.includes("course"),
-                  render: (st) => <Text fz={13}>{getCourseLabel(st.course)}</Text>,
+                  render: (st) => <Text fz={13}>{getCourseLabel(st.course, locale)}</Text>,
                 },
                 {
                   accessor: "sem2_pass_rate",

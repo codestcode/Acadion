@@ -18,6 +18,7 @@ for _snake, _uci in FIELD_TO_UCI_COLUMN.items():
     _HEADER_MAP[_uci.lower()] = _snake
 
 _ID_HEADERS = {"external_student_id", "student_id", "id"}
+_EMAIL_HEADERS = {"email", "student_email", "email_address"}
 REQUIRED_FIELDS = set(FIELD_TO_UCI_COLUMN.keys())
 
 
@@ -35,6 +36,7 @@ class CsvRowError:
 class ParsedStudentRow:
     external_student_id: str
     features: StudentFeaturesRequest
+    email: str | None = None
 
 
 @dataclass
@@ -73,10 +75,13 @@ def parse_and_validate_csv(raw_bytes: bytes) -> CsvValidationResult:
 
     col_mapping: dict[str, str] = {}
     id_column: str | None = None
+    email_column: str | None = None
     for raw_header in reader.fieldnames:
         cleaned = raw_header.strip().lower()
         if cleaned in _ID_HEADERS and id_column is None:
             id_column = raw_header
+        elif cleaned in _EMAIL_HEADERS and email_column is None:
+            email_column = raw_header
         elif cleaned in _HEADER_MAP:
             col_mapping[raw_header] = _HEADER_MAP[cleaned]
 
@@ -129,7 +134,14 @@ def parse_and_validate_csv(raw_bytes: bytes) -> CsvValidationResult:
 
         try:
             validated = StudentFeaturesRequest.model_validate(candidate)
-            valid_rows.append(ParsedStudentRow(external_student_id=ext_id, features=validated))
+            raw_email = (raw_row.get(email_column, "") or "").strip().lower() if email_column else ""
+            valid_rows.append(
+                ParsedStudentRow(
+                    external_student_id=ext_id,
+                    features=validated,
+                    email=raw_email if ("@" in raw_email and "." in raw_email) else None,
+                )
+            )
         except ValidationError as exc:
             for err in exc.errors():
                 loc = err.get("loc", ("row",))

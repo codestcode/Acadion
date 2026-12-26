@@ -22,7 +22,6 @@ import {
   SegmentedControl,
   Select,
   SimpleGrid,
-  Skeleton,
   Stack,
   Text,
   Title,
@@ -66,6 +65,7 @@ import { useAuth, useUiPrefs } from "@/components/providers";
 import { PageHeader } from "@/components/acadion/page-header";
 import { RiskBadge } from "@/components/acadion/risk-badge";
 import { RiskGauge } from "@/components/acadion/risk-gauge";
+import { InferenceThinkingCard } from "@/components/acadion/inference-thinking-card";
 import { InterventionTag } from "@/components/acadion/intervention-tag";
 import { WhatIfPanel } from "@/components/features/what-if-panel";
 import type {
@@ -1310,20 +1310,12 @@ export default function PredictStudentPage() {
               top: 72,
             }}
           >
-            {/* State 1: Loading */}
-            {predicting ? (
-              <Card>
-                <Stack gap="md">
-                  <Group justify="space-between">
-                    <Skeleton height={22} width={110} />
-                    <Skeleton height={22} width={80} />
-                  </Group>
-                  <Skeleton height={130} radius="8px" />
-                  <Skeleton height={16} width="70%" />
-                  <Skeleton height={44} />
-                  <Skeleton height={44} />
-                </Stack>
-              </Card>
+            {/* State 1: Loading (BoardUI composer-loader orbiting light + agent-thinking status) */}
+            {predicting || comparing ? (
+              <InferenceThinkingCard
+                modelLabel={MODEL_DISPLAY_NAMES[activeModel]}
+                mode={comparing ? "compare" : "single"}
+              />
             ) : !prediction ? (
               /* State 2: Empty (NO gauge, NO percentage) */
               <Paper

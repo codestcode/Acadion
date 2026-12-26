@@ -27,6 +27,10 @@ export const metadata: Metadata = {
   title: "ACADION — Early-Warning Student Retention Platform",
   description:
     "Academic early-warning platform helping university advisors identify and support first-year students at risk of dropping out.",
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/icon.svg",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

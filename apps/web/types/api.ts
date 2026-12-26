@@ -20,6 +20,8 @@ export interface User {
   role: UserRole;
   status?: UserStatus;
   is_active: boolean;
+  student_id?: string | null;
+  totp_enabled?: boolean;
   approved_at?: string | null;
   last_login_at: string | null;
   created_at: string;
@@ -240,6 +242,8 @@ export interface BatchJob {
 export interface StudentListItem {
   id: string;
   external_student_id: string;
+  email?: string | null;
+  advisor_id?: string | null;
   cohort_id: string;
   course: number;
   debtor: number;

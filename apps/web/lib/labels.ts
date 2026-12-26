@@ -150,6 +150,52 @@ export function getPredictEndpoint(model: ServableModelKey): string {
   return `/api/v1/predict/${model}`;
 }
 
+export const COURSE_LABELS_AR: Record<number, string> = {
+  33: "تقنيات إنتاج الوقود الحيوي",
+  171: "الرسوم المتحركة وتصميم الوسائط",
+  8014: "الخدمة الاجتماعية (مسائي)",
+  9003: "العلوم الزراعية",
+  9070: "تصميم الاتصال",
+  9085: "التمريض البيطري",
+  9119: "هندسة المعلوماتية",
+  9130: "علوم الفروسية",
+  9147: "الإدارة",
+  9238: "الخدمة الاجتماعية",
+  9254: "السياحة",
+  9500: "التمريض",
+  9556: "صحة الفم والأسنان",
+  9670: "إدارة الإعلان والتسويق",
+  9773: "الصحافة والاتصال",
+  9853: "التعليم الأساسي",
+  9991: "الإدارة (مسائي)",
+};
+
+export const ROLE_LABELS_EN: Record<string, string> = {
+  admin: "Admin",
+  advisor: "Professor (Advisor)",
+  viewer: "Student",
+};
+
+export const ROLE_LABELS_AR: Record<string, string> = {
+  admin: "مدير النظام",
+  advisor: "المرشد الأكاديمي",
+  viewer: "طالب",
+};
+
+export const RISK_LABELS_AR: Record<RiskLevel, string> = {
+  low: "خطر منخفض",
+  medium: "خطر متوسط",
+  high: "خطر مرتفع",
+};
+
+export const CASE_STATUS_LABELS_AR: Record<CaseStatus, string> = {
+  new: "جديدة",
+  contacted: "تم التواصل",
+  in_progress: "قيد المتابعة",
+  resolved: "تم الحل",
+  dropped_out: "ترك الدراسة",
+};
+
 export const RISK_LABELS: Record<RiskLevel, string> = {
   low: "Low risk",
   medium: "Medium risk",
@@ -164,8 +210,25 @@ export const CASE_STATUS_LABELS: Record<CaseStatus, string> = {
   dropped_out: "Dropped out",
 };
 
-export function getCourseLabel(code: number): string {
+export function getCourseLabel(code: number, locale: "en" | "ar" = "en"): string {
+  if (locale === "ar") {
+    return COURSE_LABELS_AR[code] ?? `برنامج ${code}`;
+  }
   return COURSE_LABELS[code] ?? `Course ${code}`;
+}
+
+export function getRiskLabel(level: RiskLevel, locale: "en" | "ar" = "en"): string {
+  return locale === "ar" ? RISK_LABELS_AR[level] : RISK_LABELS[level];
+}
+
+export function getCaseStatusLabel(status: CaseStatus, locale: "en" | "ar" = "en"): string {
+  return locale === "ar" ? CASE_STATUS_LABELS_AR[status] : CASE_STATUS_LABELS[status];
+}
+
+export function getRoleLabel(role: string, locale: "en" | "ar" = "en"): string {
+  return locale === "ar"
+    ? (ROLE_LABELS_AR[role] ?? role)
+    : (ROLE_LABELS_EN[role] ?? role);
 }
 
 export function getOptionLabel(map: Record<number, string>, code: number, fallbackPrefix = "Code"): string {

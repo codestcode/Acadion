@@ -19,3 +19,8 @@ catboost==1.2.10
 joblib==1.5.1
 httpx>=0.28.0
 pytest>=8.0.0
+reportlab>=4.2.0
+arabic-reshaper>=3.0.0
+python-bidi>=0.6.0
+openpyxl>=3.1.0
+pyotp>=2.9.0

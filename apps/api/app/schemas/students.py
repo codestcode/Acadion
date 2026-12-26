@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr
 
 from app.core.risk import RiskLevel
 
@@ -29,6 +29,8 @@ class PredictionRecordRead(BaseModel):
 class StudentListItem(BaseModel):
     id: str
     external_student_id: str
+    email: str | None = None
+    advisor_id: str | None = None
     cohort_id: str
     course: int
     debtor: int
@@ -54,3 +56,8 @@ class PaginatedStudentsResponse(BaseModel):
 class StudentDetailResponse(StudentListItem):
     features: dict[str, Any]
     updated_at: datetime
+
+
+class StudentUpdateRequest(BaseModel):
+    email: EmailStr | None = None
+    advisor_id: str | None = None

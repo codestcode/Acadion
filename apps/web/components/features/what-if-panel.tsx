@@ -17,7 +17,9 @@ import {
 } from "@mantine/core";
 import { IconChevronDown, IconChevronUp, IconRotate } from "@tabler/icons-react";
 import { apiRequest } from "@/lib/api";
+import { MODEL_DISPLAY_NAMES } from "@/lib/labels";
 import { RiskBadge } from "@/components/acadion/risk-badge";
+import { InferenceThinkingCard } from "@/components/acadion/inference-thinking-card";
 import type { ServableModelKey, StudentFeatures, WhatIfResponse } from "@/types/api";
 
 interface WhatIfPanelProps {
@@ -101,23 +103,33 @@ export function WhatIfPanel({
   };
 
   return (
-    <Card p="md">
-      <UnstyledButton w="100%" onClick={toggle}>
-        <Group justify="space-between" align="center">
-          <Box>
-            <Text fz={14} fw={600} c="var(--acadion-text)">
-              What-If Simulator
-            </Text>
-            <Text fz={12} c="var(--acadion-text-secondary)">
-              Test interventions without saving changes
-            </Text>
-          </Box>
-          {isOpened ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
-        </Group>
-      </UnstyledButton>
+    <Box className="acadion-composer-orbit" data-active={loading ? "true" : "false"}>
+      <Card p="md" className="acadion-composer-orbit-inner" style={{ border: "none" }}>
+        <UnstyledButton w="100%" onClick={toggle}>
+          <Group justify="space-between" align="center">
+            <Box>
+              <Text fz={14} fw={600} c="var(--acadion-text)">
+                What-If Simulator
+              </Text>
+              <Text fz={12} c="var(--acadion-text-secondary)">
+                Test interventions without saving changes
+              </Text>
+            </Box>
+            {isOpened ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
+          </Group>
+        </UnstyledButton>
 
-      <Collapse in={isOpened}>
-        <Divider my="sm" color="var(--acadion-border)" />
+        <Collapse in={isOpened}>
+          <Divider my="sm" color="var(--acadion-border)" />
+          {loading && (
+            <Box mb="sm">
+              <InferenceThinkingCard
+                modelLabel={MODEL_DISPLAY_NAMES[model]}
+                mode="whatif"
+                compact
+              />
+            </Box>
+          )}
         <Stack gap="sm">
           <Box>
             <Group justify="space-between" mb={4}>
@@ -277,5 +289,6 @@ export function WhatIfPanel({
         </Stack>
       </Collapse>
     </Card>
+    </Box>
   );
 }

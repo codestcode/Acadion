@@ -180,5 +180,33 @@
       "roc_curve": null,
       "roc_curve_todo": "TODO: Export (fpr, tpr) arrays from notebook test split for interactive ROC curve plotting."
     }
+  },
+  {
+    "name": "confirmed_ensemble",
+    "display_name": "Confirmed Outcomes Ensemble",
+    "category": "Confirmed Outcomes (Dropout vs Graduate)",
+    "version": "1.0.0",
+    "is_production": false,
+    "is_servable": true,
+    "metrics": {
+      "test_accuracy": 0.9380,
+      "test_roc_auc": 0.9763,
+      "roc_curve": null,
+      "roc_curve_todo": "TODO: Export confirmed-outcomes ROC curve and confusion matrix from evaluation split."
+    }
+  },
+  {
+    "name": "confirmed_lightgbm",
+    "display_name": "Confirmed Outcomes LightGBM",
+    "category": "Confirmed Outcomes (Dropout vs Graduate)",
+    "version": "1.0.0",
+    "is_production": false,
+    "is_servable": true,
+    "metrics": {
+      "test_accuracy": 0.9366,
+      "test_roc_auc": 0.9737,
+      "roc_curve": null,
+      "roc_curve_todo": "TODO: Export confirmed-outcomes ROC curve and confusion matrix from evaluation split."
+    }
   }
 ]

@@ -22,6 +22,7 @@ from app.schemas.analytics import (
     TopDriverItem,
 )
 from app.schemas.students import PredictionRecordRead, StudentListItem
+from app.services.prediction_service import MODEL_ALIASES
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
@@ -41,6 +42,7 @@ DRIVER_LABELS: dict[str, str] = {
 def analytics_overview(
     cohort_id: str | None = Query(default=None),
     is_demo: bool | None = Query(default=None),
+    model: str | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> AnalyticsOverviewResponse:
@@ -48,15 +50,53 @@ def analytics_overview(
     if cohort_id and cohort_id not in set(allowed_ids):
         raise AppError(code="FORBIDDEN", message="Cohort not accessible.", status_code=403)
 
-    prod_model = db.scalar(
-        select(ModelRegistryRecord).where(ModelRegistryRecord.is_production.is_(True))
+    selected_record: ModelRegistryRecord | None = None
+    if model:
+        normalized_model = MODEL_ALIASES.get(model.strip().lower(), model.strip().lower())
+        selected_record = db.scalar(
+            select(ModelRegistryRecord).where(ModelRegistryRecord.name == normalized_model)
+        )
+    if selected_record is None:
+        selected_record = db.scalar(
+            select(ModelRegistryRecord).where(ModelRegistryRecord.is_production.is_(True))
+        )
+
+    # Fallback metrics for confirmed models if not yet seeded into model_registry table
+    confirmed_fallback: dict[str, tuple[str, float, float]] = {
+        "confirmed_ensemble": ("Confirmed Outcomes Ensemble", 0.9380, 0.9763),
+        "confirmed_lightgbm": ("Confirmed Outcomes LightGBM", 0.9366, 0.9737),
+    }
+    requested_norm = (
+        MODEL_ALIASES.get(model.strip().lower(), model.strip().lower()) if model else None
     )
-    active_model = ActiveModelKPI(
-        name=prod_model.name if prod_model else "lightgbm",
-        display_name=prod_model.display_name if prod_model else "LightGBM",
-        test_accuracy=(prod_model.metrics or {}).get("test_accuracy") if prod_model else None,
-        test_roc_auc=(prod_model.metrics or {}).get("test_roc_auc") if prod_model else None,
-    )
+    if selected_record is not None and (
+        requested_norm is None or selected_record.name == requested_norm
+    ):
+        active_model = ActiveModelKPI(
+            name=selected_record.name,
+            display_name=selected_record.display_name,
+            test_accuracy=(selected_record.metrics or {}).get("test_accuracy"),
+            test_roc_auc=(selected_record.metrics or {}).get("test_roc_auc"),
+        )
+    elif requested_norm in confirmed_fallback:
+        disp, acc, auc = confirmed_fallback[requested_norm]
+        active_model = ActiveModelKPI(
+            name=requested_norm,
+            display_name=disp,
+            test_accuracy=acc,
+            test_roc_auc=auc,
+        )
+    else:
+        active_model = ActiveModelKPI(
+            name=selected_record.name if selected_record else "lightgbm",
+            display_name=selected_record.display_name if selected_record else "LightGBM",
+            test_accuracy=(selected_record.metrics or {}).get("test_accuracy")
+            if selected_record
+            else None,
+            test_roc_auc=(selected_record.metrics or {}).get("test_roc_auc")
+            if selected_record
+            else None,
+        )
 
     if not allowed_ids:
         return AnalyticsOverviewResponse(

@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { notifications } from "@mantine/notifications";
 import {
   ActionIcon,
   Alert,
@@ -28,11 +29,17 @@ import {
   useComputedColorScheme,
   useMantineColorScheme,
 } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
-import { Spotlight, spotlight, type SpotlightActionData } from "@mantine/spotlight";
+import { useDebouncedValue, useDisclosure } from "@mantine/hooks";
+import {
+  Spotlight,
+  spotlight,
+  type SpotlightActionData,
+  type SpotlightActionGroupData,
+} from "@mantine/spotlight";
 import {
   IconAdjustmentsHorizontal,
   IconAlertCircle,
+  IconBell,
   IconBriefcase,
   IconChartBar,
   IconChevronLeft,
@@ -49,22 +56,28 @@ import {
   IconPresentation,
   IconRefresh,
   IconSearch,
+  IconSettings,
   IconShield,
   IconSun,
   IconUpload,
   IconUserCheck,
 } from "@tabler/icons-react";
-import { apiRequest } from "@/lib/api";
-import { MODEL_DISPLAY_NAMES } from "@/lib/labels";
+import { apiRequest, ApiError } from "@/lib/api";
+import { getCourseLabel, getRoleLabel, MODEL_DISPLAY_NAMES } from "@/lib/labels";
+import { formatPct, maskStudentId } from "@/lib/risk";
 import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
 import type { TranslationKey } from "@/lib/i18n";
-import type { HealthResponse, ServableModelKey } from "@/types/api";
+import type { HealthResponse, PaginatedStudents, ServableModelKey } from "@/types/api";
 
 interface NavItem {
   labelKey: TranslationKey;
+  customLabel?: string;
+  customLabelAr?: string;
   href: string;
   icon: typeof IconLayoutDashboard;
   adminOnly?: boolean;
+  staffOnly?: boolean;
+  studentOnly?: boolean;
 }
 
 interface NavGroup {
@@ -76,25 +89,41 @@ const NAV_GROUPS: NavGroup[] = [
   {
     headingKey: "navMonitor",
     items: [
-      { labelKey: "navOverview", href: "/", icon: IconLayoutDashboard },
-      { labelKey: "navCohorts", href: "/cohorts", icon: IconFolders },
-      { labelKey: "navBatch", href: "/batch", icon: IconUpload },
+      { labelKey: "navOverview", href: "/", icon: IconLayoutDashboard, staffOnly: true },
+      {
+        labelKey: "navOverview",
+        customLabel: "My Progress",
+        customLabelAr: "تقدمي الدراسي",
+        href: "/student-portal",
+        icon: IconLayoutDashboard,
+        studentOnly: true,
+      },
+      { labelKey: "navCohorts", href: "/cohorts", icon: IconFolders, staffOnly: true },
+      { labelKey: "navBatch", href: "/batch", icon: IconUpload, staffOnly: true },
     ],
   },
   {
     headingKey: "navAct",
     items: [
-      { labelKey: "navPredict", href: "/predict", icon: IconUserCheck },
-      { labelKey: "navCases", href: "/cases", icon: IconBriefcase },
+      { labelKey: "navPredict", href: "/predict", icon: IconUserCheck, staffOnly: true },
+      { labelKey: "navCases", href: "/cases", icon: IconBriefcase, staffOnly: true },
     ],
   },
   {
     headingKey: "navInsight",
-    items: [{ labelKey: "navModels", href: "/models", icon: IconChartBar }],
+    items: [{ labelKey: "navModels", href: "/models", icon: IconChartBar, adminOnly: true }],
   },
   {
     headingKey: "navSystem",
     items: [
+      {
+        labelKey: "navAdmin",
+        customLabel: "Settings",
+        customLabelAr: "الإعدادات",
+        href: "/settings",
+        icon: IconSettings,
+        staffOnly: true,
+      },
       { labelKey: "navAdmin", href: "/admin", icon: IconShield, adminOnly: true },
       { labelKey: "navAbout", href: "/about", icon: IconInfoCircle },
     ],
@@ -161,7 +190,9 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user, loading, logout } = useAuth();
+  const [switchingModel, setSwitchingModel] = React.useState(false);
   const { locale, setLocale, t } = useI18n();
   const {
     activeModel,
@@ -178,6 +209,20 @@ export function AppShell({
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme("dark", { getInitialValueInEffect: true });
   const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] = useDisclosure(false);
+  const [spotlightQuery, setSpotlightQuery] = React.useState("");
+  const [debouncedSpotlight] = useDebouncedValue(spotlightQuery.trim(), 220);
+
+  const studentLookupQuery = useQuery<PaginatedStudents>({
+    queryKey: ["spotlight-students", debouncedSpotlight, demoMode],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      params.set("is_demo", String(demoMode));
+      params.set("search", debouncedSpotlight);
+      params.set("page_size", "6");
+      return apiRequest<PaginatedStudents>(`/api/v1/students?${params.toString()}`);
+    },
+    enabled: Boolean(user) && user?.role !== "viewer" && debouncedSpotlight.length >= 2,
+  });
 
   const healthQuery = useQuery<HealthResponse>({
     queryKey: ["system-health"],
@@ -189,8 +234,23 @@ export function AppShell({
   React.useEffect(() => {
     if (!allowUnauthenticated && !loading && !user) {
       router.replace("/login");
+    } else if (user?.role === "viewer" && pathname === "/") {
+      router.replace("/student-portal");
     }
-  }, [allowUnauthenticated, loading, user, router]);
+  }, [allowUnauthenticated, loading, user, router, pathname]);
+
+  const notificationsQuery = useQuery<
+    Array<{ id: string; title: string; body: string; is_read: boolean; link: string | null }>
+  >({
+    queryKey: ["portal-notifications"],
+    queryFn: () =>
+      apiRequest<
+        Array<{ id: string; title: string; body: string; is_read: boolean; link: string | null }>
+      >("/api/v1/portal/notifications"),
+    enabled: Boolean(user),
+    refetchInterval: 60_000,
+  });
+  const unreadNotifCount = (notificationsQuery.data ?? []).filter((n) => !n.is_read).length;
 
   const apiState: "online" | "waking" | "offline" = healthQuery.isLoading
     ? "waking"
@@ -198,23 +258,45 @@ export function AppShell({
       ? "offline"
       : "online";
 
-  const spotlightActions: SpotlightActionData[] = React.useMemo(() => {
-    const items: SpotlightActionData[] = [];
+  const spotlightActions: (SpotlightActionGroupData | SpotlightActionData)[] = React.useMemo(() => {
+    const navItems: SpotlightActionData[] = [];
     for (const group of NAV_GROUPS) {
       for (const item of group.items) {
         if (item.adminOnly && user?.role !== "admin") continue;
         const Icon = item.icon;
-        items.push({
+        navItems.push({
           id: item.href,
           label: t(item.labelKey),
-          description: t(item.labelKey),
+          description: item.href,
           leftSection: <Icon size={16} stroke={1.7} />,
           onClick: () => router.push(item.href),
         });
       }
     }
-    return items;
-  }, [router, user?.role, t]);
+
+    const studentItems: SpotlightActionData[] = (studentLookupQuery.data?.items ?? []).map((st) => ({
+      id: `student-${st.id}`,
+      label: maskStudentId(st.external_student_id, maskIds),
+      description: `${getCourseLabel(st.course)}${
+        st.latest_prediction
+          ? ` · ${formatPct(st.latest_prediction.dropout_probability, 0)} risk`
+          : ""
+      }`,
+      leftSection: <IconUserCheck size={16} stroke={1.7} />,
+      onClick: () => router.push(`/students/${st.id}`),
+    }));
+
+    const groups: SpotlightActionGroupData[] = [
+      { group: locale === "ar" ? "الصفحات" : "Navigation", actions: navItems },
+    ];
+    if (studentItems.length > 0) {
+      groups.unshift({
+        group: locale === "ar" ? "الطلاب" : "Students",
+        actions: studentItems,
+      });
+    }
+    return groups;
+  }, [router, user?.role, t, studentLookupQuery.data?.items, maskIds, locale]);
 
   const breadcrumbTitle = pathname.endsWith("/report")
     ? t("studentReport")
@@ -223,6 +305,44 @@ export function AppShell({
       : ROUTE_TITLE_KEYS[pathname]
         ? t(ROUTE_TITLE_KEYS[pathname])
         : "ACADION";
+
+  const handleSwitchActiveModel = async (nextModel: ServableModelKey) => {
+    if (nextModel === activeModel || switchingModel) return;
+    setSwitchingModel(true);
+    try {
+      const res = await apiRequest<{
+        name: string;
+        display_name: string;
+        rescored_count: number;
+        cached_count: number;
+      }>("/api/v1/models/active", {
+        method: "PATCH",
+        body: { model_name: nextModel },
+        timeoutMs: 60_000,
+      });
+      setActiveModel(nextModel);
+      await queryClient.invalidateQueries();
+      notifications.show({
+        title: locale === "ar" ? "تم تحديث النموذج النشط" : "Active model updated",
+        message:
+          locale === "ar"
+            ? `${res.display_name} (${res.rescored_count} مُعاد تقييمه، ${res.cached_count} من الذاكرة المؤقتة)`
+            : `${res.display_name} (${res.rescored_count} scored, ${res.cached_count} cached)`,
+        color: "teal",
+      });
+    } catch (err) {
+      notifications.show({
+        title: locale === "ar" ? "تعذّر تبديل النموذج" : "Could not switch model",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Model failed to load. Previous model kept.",
+        color: "red",
+      });
+    } finally {
+      setSwitchingModel(false);
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -258,12 +378,17 @@ export function AppShell({
     <>
       <Spotlight
         actions={spotlightActions}
-        nothingFound="No matching pages"
+        query={spotlightQuery}
+        onQueryChange={setSpotlightQuery}
+        nothingFound={locale === "ar" ? "لا توجد نتائج مطابقة" : "No matching pages or students"}
         highlightQuery
         shortcut={["mod + K"]}
         searchProps={{
           leftSection: <IconSearch size={16} stroke={1.7} />,
-          placeholder: t("searchPlaceholder"),
+          placeholder:
+            locale === "ar"
+              ? "ابحث عن صفحة أو رقم طالب..."
+              : "Search pages or student ID (e.g. STU-001)...",
         }}
       />
 
@@ -350,18 +475,78 @@ export function AppShell({
             </Group>
 
             <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
-              <Select
-                aria-label="Active prediction model"
-                size="xs"
-                w={196}
-                visibleFrom="sm"
-                allowDeselect={false}
-                data={MODEL_SELECT_DATA}
-                value={activeModel}
-                onChange={(val) => {
-                  if (val) setActiveModel(val as ServableModelKey);
-                }}
-              />
+              {user?.role === "admin" && (
+                <Select
+                  aria-label="Active prediction model"
+                  size="xs"
+                  w={206}
+                  visibleFrom="sm"
+                  disabled={switchingModel}
+                  allowDeselect={false}
+                  data={MODEL_SELECT_DATA}
+                  value={activeModel}
+                  onChange={(val) => {
+                    if (val) void handleSwitchActiveModel(val as ServableModelKey);
+                  }}
+                />
+              )}
+
+              <Menu position="bottom-end" width={300}>
+                <Menu.Target>
+                  <Tooltip label={locale === "ar" ? "الإشعارات" : "Notifications"}>
+                    <ActionIcon
+                      variant="default"
+                      size={32}
+                      aria-label="Notifications"
+                      style={{ position: "relative" }}
+                    >
+                      <IconBell size={15} stroke={1.8} />
+                      {unreadNotifCount > 0 && (
+                        <Box
+                          w={7}
+                          h={7}
+                          style={{
+                            position: "absolute",
+                            top: 5,
+                            right: 5,
+                            borderRadius: "50%",
+                            backgroundColor: "var(--acadion-risk-high)",
+                          }}
+                        />
+                      )}
+                    </ActionIcon>
+                  </Tooltip>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Label>
+                    {locale === "ar" ? "الإشعارات" : "Notifications"} ({unreadNotifCount})
+                  </Menu.Label>
+                  {(notificationsQuery.data ?? []).length === 0 ? (
+                    <Menu.Item disabled>
+                      {locale === "ar" ? "لا توجد إشعارات جديدة" : "No notifications yet"}
+                    </Menu.Item>
+                  ) : (
+                    (notificationsQuery.data ?? []).slice(0, 6).map((n) => (
+                      <Menu.Item
+                        key={n.id}
+                        onClick={() => {
+                          apiRequest(`/api/v1/portal/notifications/${n.id}/read`, {
+                            method: "PATCH",
+                          }).catch(() => {});
+                          if (n.link) router.push(n.link);
+                        }}
+                      >
+                        <Text fz={12} fw={n.is_read ? 500 : 700} lineClamp={1}>
+                          {n.title}
+                        </Text>
+                        <Text fz={11} c="var(--acadion-text-secondary)" lineClamp={2}>
+                          {n.body}
+                        </Text>
+                      </Menu.Item>
+                    ))
+                  )}
+                </Menu.Dropdown>
+              </Menu>
 
               <Badge
                 component={Link}
@@ -544,9 +729,12 @@ export function AppShell({
           <ScrollArea flex={1} px={sidebarCollapsed ? 8 : 12} py="sm">
             <Stack gap="md">
               {NAV_GROUPS.map((group) => {
-                const visibleItems = group.items.filter(
-                  (item) => !item.adminOnly || user?.role === "admin"
-                );
+                const visibleItems = group.items.filter((item) => {
+                  if (item.adminOnly && user?.role !== "admin") return false;
+                  if (item.staffOnly && user?.role === "viewer") return false;
+                  if (item.studentOnly && user?.role !== "viewer") return false;
+                  return true;
+                });
                 if (visibleItems.length === 0) return null;
 
                 return (
@@ -567,7 +755,10 @@ export function AppShell({
                     <Stack gap={3}>
                       {visibleItems.map((item) => {
                         const Icon = item.icon;
-                        const labelText = t(item.labelKey);
+                        const labelText =
+                          locale === "ar"
+                            ? (item.customLabelAr ?? t(item.labelKey))
+                            : (item.customLabel ?? t(item.labelKey));
                         const active =
                           item.href === "/"
                             ? pathname === "/"
@@ -679,10 +870,9 @@ export function AppShell({
                           <Text
                             fz={11}
                             c="var(--acadion-sidebar-text-muted)"
-                            tt="capitalize"
                             truncate
                           >
-                            {user.role}
+                            {getRoleLabel(user.role, locale)}
                           </Text>
                         </Box>
                       )}

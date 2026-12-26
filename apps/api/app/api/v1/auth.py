@@ -2,12 +2,14 @@
 
 from datetime import datetime, timedelta, timezone
 
+import pyotp
 from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_roles
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import (
@@ -101,6 +103,20 @@ def login(
             message="This account is not active. Contact an administrator.",
             status_code=403,
         )
+
+    if user.totp_enabled and user.totp_secret:
+        if not payload.totp_code:
+            raise AppError(
+                code="TOTP_REQUIRED",
+                message="Two-factor authentication code required.",
+                status_code=401,
+            )
+        if not pyotp.TOTP(user.totp_secret).verify(payload.totp_code.strip(), valid_window=1):
+            raise AppError(
+                code="INVALID_TOTP",
+                message="Invalid two-factor authentication code.",
+                status_code=401,
+            )
 
     login_rate_limiter.reset(rate_key)
     settings = get_settings()
@@ -312,3 +328,53 @@ def logout(
 @router.get("/me", response_model=UserRead)
 def get_me(current_user: User = Depends(get_current_user)) -> UserRead:
     return UserRead.model_validate(current_user)
+
+
+class TotpVerifyRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=8)
+
+
+@router.post("/2fa/setup")
+def setup_staff_2fa(
+    current_user: User = Depends(require_roles("admin", "advisor")),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Generate a TOTP secret and provisioning URI for staff (Admin / Professor)."""
+    secret = pyotp.random_base32()
+    current_user.totp_secret = secret
+    current_user.totp_enabled = False
+    db.commit()
+    uri = pyotp.totp.TOTP(secret).provisioning_uri(
+        name=current_user.email, issuer_name="ACADION"
+    )
+    return {"secret": secret, "provisioning_uri": uri}
+
+
+@router.post("/2fa/verify")
+def verify_and_enable_staff_2fa(
+    payload: TotpVerifyRequest,
+    current_user: User = Depends(require_roles("admin", "advisor")),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    if not current_user.totp_secret:
+        raise AppError(
+            code="TOTP_NOT_INITIALIZED",
+            message="Call /auth/2fa/setup first.",
+            status_code=400,
+        )
+    if not pyotp.TOTP(current_user.totp_secret).verify(payload.code.strip(), valid_window=1):
+        raise AppError(
+            code="INVALID_TOTP",
+            message="Invalid 6-digit authenticator code.",
+            status_code=400,
+        )
+    current_user.totp_enabled = True
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="auth.2fa_enabled",
+        entity_type="user",
+        entity_id=current_user.id,
+    )
+    db.commit()
+    return {"totp_enabled": True}

@@ -1,3 +1,5 @@
+"use client";
+
 import { Badge } from "@mantine/core";
 import {
   IconCircle,
@@ -6,7 +8,8 @@ import {
   IconClock,
   IconMailCheck,
 } from "@tabler/icons-react";
-import { CASE_STATUS_LABELS } from "@/lib/labels";
+import { getCaseStatusLabel } from "@/lib/labels";
+import { useI18n } from "@/components/providers";
 import type { CaseStatus } from "@/types/api";
 
 const STATUS_STYLE: Record<
@@ -46,6 +49,7 @@ const STATUS_STYLE: Record<
 };
 
 export function CaseStatusPill({ status }: { status: CaseStatus }) {
+  const { locale } = useI18n();
   const cfg = STATUS_STYLE[status];
   const Icon = cfg.icon;
   return (
@@ -63,7 +67,7 @@ export function CaseStatusPill({ status }: { status: CaseStatus }) {
         },
       }}
     >
-      {CASE_STATUS_LABELS[status]}
+      {getCaseStatusLabel(status, locale)}
     </Badge>
   );
 }

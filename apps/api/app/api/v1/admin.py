@@ -1,18 +1,33 @@
-"""Admin user management and audit log endpoints."""
+"""Admin user management, workload, fairness/drift, thresholds, Excel export, backup, and audit log endpoints."""
 
+from datetime import date, datetime
+from io import BytesIO
 import math
-from datetime import datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
+from openpyxl import Workbook
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_roles
 from app.core.errors import AppError
+from app.core.risk import RISK_HIGH_MIN, RISK_LOW_MAX
 from app.core.security import hash_password
 from app.db.base import utcnow
-from app.db.models import AuditLog, User
+from app.db.models import (
+    AuditLog,
+    Case,
+    Cohort,
+    ModelRegistryRecord,
+    Prediction,
+    Student,
+    SystemSetting,
+    User,
+)
 from app.db.session import get_db
 from app.schemas.admin import (
     AssignableUserRead,
@@ -243,3 +258,369 @@ def list_audit_logs(
     ]
     _ = math.ceil(total / page_size) if total else 0
     return PaginatedAuditLogResponse(items=items, total=total, page=page, page_size=page_size)
+
+
+class BulkAssignRequest(BaseModel):
+    professor_id: str
+    student_ids: list[str] = Field(min_length=1, max_length=500)
+
+
+class ThresholdsUpdateRequest(BaseModel):
+    medium_threshold: float = Field(ge=0.1, le=0.6)
+    high_threshold: float = Field(ge=0.4, le=0.95)
+
+
+@router.delete("/users/{user_id}", status_code=204)
+def delete_user(
+    user_id: str,
+    admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> Response:
+    if user_id == admin.id:
+        raise AppError(
+            code="CANNOT_DELETE_SELF",
+            message="Administrators cannot delete their own account.",
+            status_code=400,
+        )
+    target = db.get(User, user_id)
+    if target is None:
+        raise AppError(code="USER_NOT_FOUND", message="User not found.", status_code=404)
+    record_audit_log(
+        db,
+        actor_id=admin.id,
+        action="user.delete",
+        entity_type="user",
+        entity_id=target.id,
+        metadata={"deleted_role": target.role},
+    )
+    db.delete(target)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/admin/assign-students")
+def bulk_assign_students(
+    payload: BulkAssignRequest,
+    admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    prof = db.get(User, payload.professor_id)
+    if prof is None or prof.role not in ("advisor", "admin") or not prof.is_active:
+        raise AppError(
+            code="INVALID_PROFESSOR",
+            message="Target professor account not found or inactive.",
+            status_code=404,
+        )
+    updated = 0
+    for sid in payload.student_ids:
+        st = db.get(Student, sid)
+        if st is not None and st.deleted_at is None:
+            st.advisor_id = prof.id
+            updated += 1
+    record_audit_log(
+        db,
+        actor_id=admin.id,
+        action="student.bulk_assign",
+        entity_type="user",
+        entity_id=prof.id,
+        metadata={"assigned_count": updated},
+    )
+    db.commit()
+    return {"professor_id": prof.id, "professor_name": prof.name, "assigned_count": updated}
+
+
+@router.get("/admin/workload")
+def get_professor_workload(
+    is_demo: bool | None = Query(default=None),
+    _admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    today = date.today()
+    professors = list(
+        db.scalars(
+            select(User).where(User.role.in_(["advisor", "admin"]), User.is_active.is_(True))
+        ).all()
+    )
+    student_stmt = (
+        select(Student, Prediction)
+        .join(Cohort, Student.cohort_id == Cohort.id)
+        .outerjoin(Prediction, Student.latest_prediction_id == Prediction.id)
+        .where(Student.deleted_at.is_(None), Cohort.deleted_at.is_(None))
+    )
+    if is_demo is not None:
+        student_stmt = student_stmt.where(Cohort.is_demo == is_demo)
+    student_rows = db.execute(student_stmt).all()
+
+    active_cases = list(
+        db.scalars(select(Case).where(Case.status.notin_(["resolved", "dropped_out"]))).all()
+    )
+
+    workload = []
+    for p in professors:
+        assigned = [(s, pred) for s, pred in student_rows if s.advisor_id == p.id]
+        high_cnt = sum(1 for _, pred in assigned if pred and pred.risk_level == "high")
+        p_cases = [c for c in active_cases if c.assignee_id == p.id]
+        overdue = sum(1 for c in p_cases if c.due_date and c.due_date < today)
+        workload.append(
+            {
+                "professor_id": p.id,
+                "name": p.name,
+                "email": p.email,
+                "role": p.role,
+                "assigned_students": len(assigned),
+                "high_risk_students": high_cnt,
+                "active_cases": len(p_cases),
+                "overdue_cases": overdue,
+            }
+        )
+
+    unassigned = [
+        {
+            "id": s.id,
+            "external_student_id": s.external_student_id,
+            "course": s.course,
+            "risk_level": pred.risk_level if pred else None,
+            "dropout_probability": pred.dropout_probability if pred else None,
+        }
+        for s, pred in student_rows
+        if s.advisor_id is None
+    ]
+
+    return {
+        "professors": workload,
+        "unassigned_count": len(unassigned),
+        "unassigned_students": unassigned[:100],
+    }
+
+
+@router.get("/admin/fairness-and-drift")
+def get_fairness_and_drift_report(
+    is_demo: bool | None = Query(default=None),
+    _admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Admin-only subgroup fairness rates & prediction score drift."""
+    stmt = (
+        select(Student, Prediction)
+        .join(Cohort, Student.cohort_id == Cohort.id)
+        .join(Prediction, Student.latest_prediction_id == Prediction.id)
+        .where(Student.deleted_at.is_(None), Cohort.deleted_at.is_(None))
+    )
+    if is_demo is not None:
+        stmt = stmt.where(Cohort.is_demo == is_demo)
+    rows = db.execute(stmt).all()
+
+    def _group_stats(label_fn) -> list[dict[str, Any]]:
+        buckets: dict[str, list[Prediction]] = {}
+        for s, p in rows:
+            key = label_fn(s)
+            buckets.setdefault(key, []).append(p)
+        out = []
+        for k, preds in sorted(buckets.items()):
+            high = sum(1 for p in preds if p.risk_level == "high")
+            avg = sum(p.dropout_probability for p in preds) / len(preds)
+            out.append(
+                {
+                    "group": k,
+                    "count": len(preds),
+                    "high_risk_rate": round(high / len(preds), 4),
+                    "avg_probability": round(avg, 4),
+                }
+            )
+        return out
+
+    gender_groups = _group_stats(
+        lambda s: "Male" if int((s.features or {}).get("gender", 0)) == 1 else "Female"
+    )
+    scholarship_groups = _group_stats(
+        lambda s: "Scholarship" if s.scholarship_holder == 1 else "No Scholarship"
+    )
+    age_groups = _group_stats(
+        lambda s: "25+ years" if s.age_at_enrollment >= 25 else "Under 25"
+    )
+
+    mean_prob = round(sum(p.dropout_probability for _, p in rows) / len(rows), 4) if rows else 0.0
+    baseline_prob = 0.3212
+    drift_delta = round(mean_prob - baseline_prob, 4)
+    drift_alert = abs(drift_delta) >= 0.12
+
+    return {
+        "screened_count": len(rows),
+        "subgroups": {
+            "gender": gender_groups,
+            "scholarship": scholarship_groups,
+            "age_band": age_groups,
+        },
+        "drift": {
+            "baseline_prevalence": baseline_prob,
+            "current_mean_risk": mean_prob,
+            "delta": drift_delta,
+            "alert": drift_alert,
+            "status": "drift_warning" if drift_alert else "stable",
+        },
+    }
+
+
+@router.get("/admin/thresholds")
+def get_risk_thresholds(
+    _admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> dict[str, float]:
+    row = db.get(SystemSetting, "risk_thresholds")
+    if row and isinstance(row.value, dict):
+        return {
+            "medium_threshold": float(row.value.get("medium_threshold", RISK_LOW_MAX)),
+            "high_threshold": float(row.value.get("high_threshold", RISK_HIGH_MIN)),
+        }
+    return {
+        "medium_threshold": RISK_LOW_MAX,
+        "high_threshold": RISK_HIGH_MIN,
+    }
+
+
+@router.patch("/admin/thresholds")
+def update_risk_thresholds(
+    payload: ThresholdsUpdateRequest,
+    admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> dict[str, float]:
+    if payload.medium_threshold >= payload.high_threshold:
+        raise AppError(
+            code="INVALID_THRESHOLDS",
+            message="medium_threshold must be strictly less than high_threshold.",
+            status_code=422,
+        )
+    val = {
+        "medium_threshold": round(payload.medium_threshold, 3),
+        "high_threshold": round(payload.high_threshold, 3),
+    }
+    row = db.get(SystemSetting, "risk_thresholds")
+    if row is None:
+        row = SystemSetting(key="risk_thresholds", value=val, updated_by=admin.id)
+        db.add(row)
+    else:
+        row.value = val
+        row.updated_by = admin.id
+        row.updated_at = utcnow()
+    record_audit_log(
+        db,
+        actor_id=admin.id,
+        action="settings.update_thresholds",
+        entity_type="system_settings",
+        entity_id="risk_thresholds",
+        metadata=val,
+    )
+    db.commit()
+    return val
+
+
+@router.get("/admin/export-excel")
+def export_students_excel(
+    cohort_id: str | None = Query(default=None),
+    is_demo: bool | None = Query(default=None),
+    user: User = Depends(require_roles("admin", "advisor")),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Export screened students and risk summary as a real .xlsx Excel workbook."""
+    stmt = (
+        select(Student, Prediction)
+        .join(Cohort, Student.cohort_id == Cohort.id)
+        .outerjoin(Prediction, Student.latest_prediction_id == Prediction.id)
+        .where(Student.deleted_at.is_(None), Cohort.deleted_at.is_(None))
+        .order_by(Prediction.dropout_probability.desc().nullslast())
+    )
+    if cohort_id:
+        stmt = stmt.where(Student.cohort_id == cohort_id)
+    if is_demo is not None:
+        stmt = stmt.where(Cohort.is_demo == is_demo)
+    if user.role == "advisor":
+        stmt = stmt.where(Student.advisor_id == user.id)
+    rows = db.execute(stmt).all()
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "ACADION Outreach"
+    ws.append(
+        [
+            "Student ID",
+            "Email",
+            "Course Code",
+            "Sem 1 Pass %",
+            "Sem 2 Pass %",
+            "Tuition Current",
+            "Risk Tier",
+            "Dropout Prob %",
+            "Model",
+        ]
+    )
+    for st, pred in rows:
+        ws.append(
+            [
+                st.external_student_id,
+                st.email or "",
+                st.course,
+                round(st.sem1_pass_rate * 100, 1),
+                round(st.sem2_pass_rate * 100, 1),
+                "Yes" if st.tuition_fees_up_to_date == 1 else "Overdue",
+                pred.risk_level if pred else "unscreened",
+                round(pred.dropout_probability * 100, 1) if pred else "",
+                pred.model_name if pred else "",
+            ]
+        )
+    buf = BytesIO()
+    wb.save(buf)
+    record_audit_log(
+        db,
+        actor_id=user.id,
+        action="export.excel",
+        entity_type="cohort",
+        entity_id=cohort_id,
+        metadata={"row_count": len(rows)},
+    )
+    db.commit()
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="acadion-outreach.xlsx"'},
+    )
+
+
+@router.get("/admin/backup")
+def export_admin_backup(
+    admin: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Admin-only structured JSON metadata backup (cohorts, models, settings)."""
+    cohorts = list(db.scalars(select(Cohort).where(Cohort.deleted_at.is_(None))).all())
+    models = list(db.scalars(select(ModelRegistryRecord)).all())
+    settings_rows = list(db.scalars(select(SystemSetting)).all())
+    record_audit_log(
+        db,
+        actor_id=admin.id,
+        action="admin.backup_export",
+        entity_type="system",
+        entity_id=None,
+        metadata={"cohort_count": len(cohorts)},
+    )
+    db.commit()
+    return {
+        "exported_at": utcnow().isoformat(),
+        "cohorts": [
+            {
+                "id": c.id,
+                "name": c.name,
+                "academic_year": c.academic_year,
+                "is_demo": c.is_demo,
+            }
+            for c in cohorts
+        ],
+        "models": [
+            {
+                "name": m.name,
+                "version": m.version,
+                "is_production": m.is_production,
+            }
+            for m in models
+        ],
+        "settings": {s.key: s.value for s in settings_rows},
+    }

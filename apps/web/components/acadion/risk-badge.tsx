@@ -1,6 +1,9 @@
+"use client";
+
 import { Badge } from "@mantine/core";
 import { IconAlertOctagon, IconAlertTriangle, IconCircleCheck } from "@tabler/icons-react";
-import { RISK_LABELS } from "@/lib/labels";
+import { getRiskLabel } from "@/lib/labels";
+import { useI18n } from "@/components/providers";
 import type { RiskLevel } from "@/types/api";
 
 interface RiskBadgeProps {
@@ -34,8 +37,10 @@ const ICON_MAP: Record<RiskLevel, typeof IconCircleCheck> = {
 };
 
 export function RiskBadge({ level, probability, size = "md" }: RiskBadgeProps) {
+  const { locale } = useI18n();
   const Icon = ICON_MAP[level];
   const palette = STYLE_MAP[level];
+  const label = getRiskLabel(level, locale);
 
   return (
     <Badge
@@ -54,11 +59,11 @@ export function RiskBadge({ level, probability, size = "md" }: RiskBadgeProps) {
       }}
       aria-label={
         probability !== undefined
-          ? `${RISK_LABELS[level]} (${(probability * 100).toFixed(1)}%)`
-          : RISK_LABELS[level]
+          ? `${label} (${(probability * 100).toFixed(1)}%)`
+          : label
       }
     >
-      {RISK_LABELS[level]}
+      {label}
       {probability !== undefined ? ` · ${(probability * 100).toFixed(1)}%` : ""}
     </Badge>
   );

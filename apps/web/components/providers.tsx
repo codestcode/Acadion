@@ -166,6 +166,15 @@ function UiPrefsProvider({ children }: { children: React.ReactNode }) {
       // Ignore localStorage errors
     }
     setHydrated(true);
+
+    // Sync active model from backend DB so every role inherits the Admin's chosen model
+    apiRequest<ConfigResponse>("/api/v1/config", { auth: false })
+      .then((cfg) => {
+        if (cfg.default_model) {
+          setActiveModel(cfg.default_model as ServableModelKey);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   React.useEffect(() => {
@@ -174,6 +183,10 @@ function UiPrefsProvider({ children }: { children: React.ReactNode }) {
     if (typeof document !== "undefined") {
       document.documentElement.dir = dir;
       document.documentElement.lang = locale;
+      document.title =
+        locale === "ar"
+          ? "ACADION — منصة الإنذار المبكر للإرشاد الأكاديمي"
+          : "ACADION — Early-Warning Student Retention Platform";
     }
   }, [locale, setDirection]);
 

@@ -54,6 +54,15 @@ class Settings(BaseSettings):
     model_version: str = "1.0.0"
     model_artifacts_dir: str | None = None
 
+    # Email / SMTP configuration (test-safe dry-run when smtp_host is empty)
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str = "advising@acadion.edu"
+    smtp_use_tls: bool = True
+    email_allow_real_send: bool = False
+
     @field_validator("cookie_domain", "model_artifacts_dir", mode="before")
     @classmethod
     def _empty_str_to_none(cls, value: str | None) -> str | None:

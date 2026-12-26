@@ -25,11 +25,12 @@ import { apiRequest, ApiError } from "@/lib/api";
 import { AppShell } from "@/components/layout/app-shell";
 import { useAuth } from "@/components/providers";
 import { PageHeader } from "@/components/acadion/page-header";
+import { AdminOperationsPanel } from "@/components/features/admin-operations-panel";
 import type { PaginatedAuditLog, User, UserRole } from "@/types/api";
 
 const ROLE_OPTIONS: Array<{ value: UserRole; label: string }> = [
-  { value: "advisor", label: "Advisor" },
-  { value: "viewer", label: "Viewer (Dean / Dept Head)" },
+  { value: "advisor", label: "Professor (Advisor)" },
+  { value: "viewer", label: "Student" },
   { value: "admin", label: "Admin" },
 ];
 
@@ -443,6 +444,9 @@ export default function AdminPage() {
               </Table>
             </Table.ScrollContainer>
           </Card>
+
+          {/* Admin Workload, Bulk Assignment, Fairness/Drift, Thresholds, Excel & Backup */}
+          <AdminOperationsPanel />
 
           {/* Audit Log DataTable */}
           <Card p={0} style={{ overflow: "hidden" }}>

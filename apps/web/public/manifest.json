@@ -1,0 +1,17 @@
+{
+  "name": "ACADION — Early-Warning Academic Advising",
+  "short_name": "ACADION",
+  "description": "First-year university student dropout early-warning and academic advising platform.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d1112",
+  "theme_color": "#12707a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

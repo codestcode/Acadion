@@ -2,11 +2,14 @@
 
 import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.risk import RISK_HIGH_MIN, RISK_LOW_MAX
-from app.db.session import check_db_health
+from app.db.models import ModelRegistryRecord
+from app.db.session import check_db_health, get_db
 from app.schemas.system import ConfigResponse, HealthResponse, RiskThresholdsConfig
 from app.services.prediction_service import SERVABLE_MODELS, prediction_service
 
@@ -41,12 +44,16 @@ def health_check() -> HealthResponse:
 
 
 @router.get("/config", response_model=ConfigResponse)
-def get_public_config() -> ConfigResponse:
-    """Shared risk thresholds and limits so frontend and backend never disagree."""
+def get_public_config(db: Session = Depends(get_db)) -> ConfigResponse:
+    """Shared risk thresholds, active production model, and limits so frontend and backend stay synced."""
     settings = get_settings()
+    prod_model = db.scalar(
+        select(ModelRegistryRecord).where(ModelRegistryRecord.is_production.is_(True))
+    )
+    active_model_name = prod_model.name if prod_model else settings.default_model
     return ConfigResponse(
         app_version=settings.app_version,
-        default_model=settings.default_model,
+        default_model=active_model_name,
         servable_models=list(SERVABLE_MODELS),
         risk_thresholds=RiskThresholdsConfig(
             low_max=RISK_LOW_MAX,

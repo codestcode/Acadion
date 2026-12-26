@@ -31,10 +31,12 @@ import {
   IconCheck,
   IconCopy,
   IconExternalLink,
-  IconPrinter,
+  IconFileTypePdf,
+  IconMail,
   IconRefresh,
 } from "@tabler/icons-react";
-import { apiRequest, ApiError } from "@/lib/api";
+import { apiDownloadFile, apiRequest, ApiError } from "@/lib/api";
+import { EmailFeedbackModal } from "@/components/features/email-feedback-modal";
 import {
   CASE_STATUS_LABELS,
   getCourseLabel,
@@ -168,12 +170,14 @@ interface StudentReportViewProps {
 
 export function StudentReportView({ studentId, compactDrawer = false }: StudentReportViewProps) {
   const { user } = useAuth();
-  const { maskIds } = useUiPrefs();
-  const { t } = useI18n();
+  const { maskIds, activeModel } = useUiPrefs();
+  const { t, locale } = useI18n();
   const queryClient = useQueryClient();
   const canWrite = user?.role === "admin" || user?.role === "advisor";
 
   const [openingCase, setOpeningCase] = React.useState(false);
+  const [downloadingPdf, setDownloadingPdf] = React.useState<"advisor" | "student" | null>(null);
+  const [emailModalRole, setEmailModalRole] = React.useState<"student" | "advisor" | null>(null);
   const [copied, setCopied] = React.useState(false);
   const autoPrintedRef = React.useRef(false);
 
@@ -222,14 +226,14 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
   });
 
   const scenariosQuery = useQuery<ScenarioOutcome[]>({
-    queryKey: ["report-whatif", studentId],
+    queryKey: ["report-whatif", studentId, activeModel],
     queryFn: async () => {
       const specs = buildImprovementScenarios(student!);
       const results = await Promise.all(
         specs.map(async (spec) => {
           const res = await apiRequest<WhatIfResponse>("/api/v1/predict/whatif", {
             method: "POST",
-            body: { model: "lightgbm", base: student!.features, overrides: spec.overrides },
+            body: { model: activeModel, base: student!.features, overrides: spec.overrides },
           });
           return {
             ...spec,
@@ -245,20 +249,20 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
     staleTime: 120_000,
   });
 
-  // Auto-open PDF print dialog when launched from Case "Download Report (PDF)"
+  // Auto-download backend A4 PDF when launched from Case "Download Report (PDF)"
   React.useEffect(() => {
-    if (compactDrawer || autoPrintedRef.current || !student || scenariosQuery.isLoading) return;
+    if (compactDrawer || autoPrintedRef.current || !student) return;
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("autoprint") === "1") {
       autoPrintedRef.current = true;
-      apiRequest(`/api/v1/students/${student.id}/report-export?format=pdf`, {
-        method: "POST",
-      }).catch(() => {});
-      const timer = window.setTimeout(() => window.print(), 450);
-      return () => window.clearTimeout(timer);
+      const lang = locale === "ar" ? "ar" : "en";
+      apiDownloadFile(
+        `/api/v1/reports/students/${student.id}/pdf?version=advisor&lang=${lang}`,
+        `acadion-advisor-briefing-${student.external_student_id}.pdf`
+      ).catch(() => {});
     }
-  }, [compactDrawer, student, scenariosQuery.isLoading]);
+  }, [compactDrawer, student, locale]);
 
   if (studentQuery.isLoading) {
     return (
@@ -306,15 +310,27 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
   const scenarios = scenariosQuery.data ?? [];
   const agreement = compareQuery.data?.agreement;
 
-  const handleExportPdf = async () => {
+  const handleDownloadPdf = async (version: "advisor" | "student") => {
+    setDownloadingPdf(version);
     try {
-      await apiRequest(`/api/v1/students/${student.id}/report-export?format=pdf`, {
-        method: "POST",
+      const lang = locale === "ar" ? "ar" : "en";
+      const fname =
+        version === "student"
+          ? `acadion-student-support-${student.external_student_id}.pdf`
+          : `acadion-advisor-briefing-${student.external_student_id}.pdf`;
+      await apiDownloadFile(
+        `/api/v1/reports/students/${student.id}/pdf?version=${version}&lang=${lang}`,
+        fname
+      );
+    } catch (err) {
+      notifications.show({
+        title: "PDF export failed",
+        message: err instanceof ApiError ? err.message : "Could not generate PDF.",
+        color: "red",
       });
-    } catch {
-      // Never block printing if audit call fails offline
+    } finally {
+      setDownloadingPdf(null);
     }
-    window.print();
   };
 
   const handleCopySummary = async () => {
@@ -478,11 +494,43 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
             )}
             <Button
               size="xs"
-              leftSection={<IconPrinter size={14} />}
-              onClick={handleExportPdf}
+              variant="default"
+              loading={downloadingPdf === "student"}
+              leftSection={<IconFileTypePdf size={14} />}
+              onClick={() => void handleDownloadPdf("student")}
             >
-              {t("exportPdfBtn")}
+              {locale === "ar" ? "PDF للطالب" : "Student PDF"}
             </Button>
+            <Button
+              size="xs"
+              loading={downloadingPdf === "advisor"}
+              leftSection={<IconFileTypePdf size={14} />}
+              onClick={() => void handleDownloadPdf("advisor")}
+            >
+              {locale === "ar" ? "PDF للمرشد" : "Advisor PDF"}
+            </Button>
+            {canWrite && (
+              <>
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="teal"
+                  leftSection={<IconMail size={14} />}
+                  onClick={() => setEmailModalRole("student")}
+                >
+                  {locale === "ar" ? "إرسال للطالب" : "Send to student"}
+                </Button>
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="gray"
+                  leftSection={<IconMail size={14} />}
+                  onClick={() => setEmailModalRole("advisor")}
+                >
+                  {locale === "ar" ? "إرسال للمرشد" : "Send to advisor"}
+                </Button>
+              </>
+            )}
           </Group>
         </Group>
       </Card>
@@ -917,6 +965,15 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
         This report supports advisor judgment and must not be used for automatic penalties or
         decisions about the student.
       </Text>
+
+      {emailModalRole && (
+        <EmailFeedbackModal
+          opened={Boolean(emailModalRole)}
+          onClose={() => setEmailModalRole(null)}
+          studentId={student.id}
+          recipientRole={emailModalRole}
+        />
+      )}
     </Stack>
   );
 }

@@ -170,15 +170,20 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T> = {
   return json as T;
 }
 
-export async function apiDownloadCsv(path: string, filename: string): Promise<void> {
+export async function apiDownloadFile(path: string, filename: string): Promise<void> {
   const url = `${API_BASE_URL}${path}`;
-  const headers: Record<string, string> = {};
-  if (accessToken) {
-    headers["Authorization"] = `Bearer ${accessToken}`;
+  const buildHeaders = (token: string | null): Record<string, string> =>
+    token ? { Authorization: `Bearer ${token}` } : {};
+
+  let res = await fetchWithTimeout(url, { method: "GET", headers: buildHeaders(accessToken) });
+  if (res.status === 401) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      res = await fetchWithTimeout(url, { method: "GET", headers: buildHeaders(newToken) });
+    }
   }
-  const res = await fetchWithTimeout(url, { method: "GET", headers });
   if (!res.ok) {
-    throw new ApiError(res.status, "EXPORT_FAILED", "Failed to export CSV.");
+    throw new ApiError(res.status, "DOWNLOAD_FAILED", `Failed to download ${filename}.`);
   }
   const blob = await res.blob();
   const objUrl = URL.createObjectURL(blob);
@@ -189,4 +194,8 @@ export async function apiDownloadCsv(path: string, filename: string): Promise<vo
   link.click();
   link.remove();
   URL.revokeObjectURL(objUrl);
+}
+
+export async function apiDownloadCsv(path: string, filename: string): Promise<void> {
+  return apiDownloadFile(path, filename);
 }

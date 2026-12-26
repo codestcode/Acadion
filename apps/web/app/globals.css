@@ -351,7 +351,55 @@ body {
   border-top: 1px solid var(--acadion-border) !important;
 }
 
+/* BoardUI composer-loader orbiting perimeter light */
+@keyframes acadion-orbit-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.acadion-composer-orbit {
+  position: relative;
+  border-radius: 14px;
+  padding: 1.5px;
+  overflow: hidden;
+  background: var(--acadion-border);
+}
+
+.acadion-composer-orbit[data-active="true"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240%;
+  height: 240%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 240deg,
+    var(--hd-a600) 295deg,
+    var(--hd-a400) 330deg,
+    transparent 360deg
+  );
+  animation: acadion-orbit-spin 2.2s linear infinite;
+  pointer-events: none;
+}
+
+.acadion-composer-orbit-inner {
+  position: relative;
+  z-index: 1;
+  border-radius: 12.5px;
+  background: var(--acadion-surface);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .acadion-composer-orbit[data-active="true"]::before {
+    animation: none !important;
+    background: none !important;
+  }
   *,
   *::before,
   *::after {

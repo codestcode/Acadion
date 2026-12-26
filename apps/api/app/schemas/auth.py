@@ -12,6 +12,7 @@ UserStatus = Literal["pending", "active", "rejected"]
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1, max_length=256)
+    totp_code: str | None = Field(default=None, min_length=6, max_length=8)
 
 
 class SignupRequest(BaseModel):
@@ -41,6 +42,8 @@ class UserRead(BaseModel):
     role: UserRole
     status: UserStatus = "active"
     is_active: bool
+    student_id: str | None = None
+    totp_enabled: bool = False
     approved_at: datetime | None = None
     last_login_at: datetime | None = None
     created_at: datetime

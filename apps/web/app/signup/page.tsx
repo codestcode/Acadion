@@ -2,16 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ActionIcon,
   Alert,
   Box,
   Button,
-  Card,
-  Container,
-  Divider,
-  Grid,
   Group,
   PasswordInput,
   Stack,
@@ -24,8 +19,8 @@ import {
 } from "@mantine/core";
 import {
   IconAlertCircle,
-  IconArrowRight,
-  IconCircleCheck,
+  IconArrowLeft,
+  IconCheck,
   IconLanguage,
   IconLock,
   IconMail,
@@ -34,55 +29,61 @@ import {
   IconUser,
 } from "@tabler/icons-react";
 import { apiRequest, ApiError } from "@/lib/api";
-import { useAuth, useI18n } from "@/components/providers";
-import { AuthConstellationPanel } from "@/components/features/auth-constellation-panel";
+import { useI18n } from "@/components/providers";
+import { AuthUniversityPanel } from "@/components/features/auth-university-panel";
 import type { SignupResponse } from "@/types/api";
 
+function AcadionMark() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="var(--acadion-primary)" />
+      <path
+        d="M16 8L22.5 22.5H19.4L18 19.2H14L12.6 22.5H9.5L16 8ZM16 12.6L14.9 16.2H17.1L16 12.6Z"
+        fill="#FFFFFF"
+      />
+    </svg>
+  );
+}
+
 export default function SignupPage() {
-  const router = useRouter();
-  const { user } = useAuth();
-  const { locale, setLocale, t } = useI18n();
+  const { locale, setLocale } = useI18n();
+  const isAr = locale === "ar";
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme("dark", { getInitialValueInEffect: true });
 
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [error, setError] = React.useState<string | null>(null);
+  const [capsLockOn, setCapsLockOn] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const [submitted, setSubmitted] = React.useState<SignupResponse | null>(null);
 
-  React.useEffect(() => {
-    if (user) {
-      router.replace("/");
-    }
-  }, [user, router]);
+  const handleKeyEvent = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    setCapsLockOn(e.getModifierState("CapsLock"));
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
-    if (password.length < 8) {
-      setError(
-        locale === "ar"
-          ? "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل."
-          : "Password must be at least 8 characters."
-      );
-      return;
-    }
     setSubmitting(true);
     try {
       const res = await apiRequest<SignupResponse>("/api/v1/auth/signup", {
         method: "POST",
-        body: { name: name.trim(), email: email.trim(), password },
         auth: false,
+        body: { name: name.trim(), email: email.trim(), password },
       });
       setSubmitted(res);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not submit your access request. Please try again."
-      );
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError(
+          isAr
+            ? "تعذّر إرسال الطلب حالياً. يرجى المحاولة مجدداً."
+            : "Unable to submit your request right now. Please try again."
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -90,204 +91,180 @@ export default function SignupPage() {
 
   return (
     <Box
-      mih="100vh"
       style={{
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        paddingBlock: 28,
+        minHeight: "100vh",
+        height: "100dvh",
+        backgroundColor: "var(--acadion-canvas)",
         position: "relative",
+        overflow: "hidden",
       }}
     >
-      <Group gap="xs" style={{ position: "absolute", top: 20, insetInlineEnd: 24, zIndex: 10 }}>
+      <Group
+        gap="xs"
+        style={{
+          position: "absolute",
+          top: 16,
+          insetInlineEnd: 20,
+          zIndex: 20,
+        }}
+      >
         <Button
           variant="default"
           size="xs"
-          h={32}
-          leftSection={<IconLanguage size={14} stroke={1.8} />}
-          onClick={() => setLocale(locale === "en" ? "ar" : "en")}
+          leftSection={<IconLanguage size={14} />}
+          onClick={() => setLocale(isAr ? "en" : "ar")}
         >
-          {locale === "en" ? "العربية" : "English"}
+          {isAr ? "EN" : "عربي"}
         </Button>
-        <Tooltip
-          label={computedColorScheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-        >
+        <Tooltip label={computedColorScheme === "dark" ? (isAr ? "الوضع الفاتح" : "Light mode") : (isAr ? "الوضع الداكن" : "Dark mode")}>
           <ActionIcon
             variant="default"
-            size={32}
-            radius="10px"
-            aria-label="Toggle color scheme"
+            size={30}
+            aria-label="Toggle color theme"
             onClick={() => setColorScheme(computedColorScheme === "dark" ? "light" : "dark")}
           >
-            {computedColorScheme === "dark" ? (
-              <IconSun size={16} stroke={1.8} />
-            ) : (
-              <IconMoon size={16} stroke={1.8} />
-            )}
+            {computedColorScheme === "dark" ? <IconSun size={15} /> : <IconMoon size={15} />}
           </ActionIcon>
         </Tooltip>
       </Group>
 
-      <Container size="xl" w="100%" pt={{ base: 44, md: 0 }}>
-        <Grid gutter={{ base: "lg", lg: 28 }} align="stretch">
-          <Grid.Col span={{ base: 12, md: 5 }} style={{ display: "flex", alignItems: "center" }}>
-            <Card p={{ base: "xl", sm: 36 }} w="100%">
-              {submitted ? (
-                <Stack gap="lg">
-                  <Box
-                    w={46}
-                    h={46}
-                    style={{
-                      borderRadius: 12,
-                      backgroundColor: "var(--acadion-risk-low-bg)",
-                      border: "1px solid var(--acadion-risk-low-border)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: "var(--acadion-risk-low-text)",
-                    }}
-                  >
-                    <IconCircleCheck size={24} stroke={1.8} />
-                  </Box>
-                  <Box>
-                    <Title order={1} fz={24} fw={800}>
-                      {locale === "ar" ? "تم إرسال طلب الصلاحية" : "Access request submitted"}
-                    </Title>
-                    <Text fz={14} c="var(--acadion-text-secondary)" mt={8} lh={1.6}>
-                      {locale === "ar"
-                        ? `تم تسجيل طلبك للبريد ${submitted.email} بحالة قيد المراجعة. لن تتمكن من تسجيل الدخول حتى يوافق مسؤول النظام ويحدد صلاحياتك.`
-                        : `Your request for ${submitted.email} is now PENDING. You will not have workspace access until an administrator approves your account and assigns your role.`}
-                    </Text>
-                  </Box>
-                  <Button component={Link} href="/login" size="md" fullWidth>
-                    {locale === "ar" ? "العودة إلى تسجيل الدخول" : "Return to sign in"}
-                  </Button>
-                </Stack>
-              ) : (
-                <Stack gap="lg">
-                  <Box>
-                    <Group gap="xs" mb="sm">
-                      <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                        <rect
-                          x="2.5"
-                          y="2.5"
-                          width="27"
-                          height="27"
-                          rx="8.5"
-                          stroke="var(--hd-a400)"
-                          strokeWidth="2.5"
-                          fill="var(--hd-a950)"
-                        />
-                        <path
-                          d="M16 8.5L22.5 22.5H19.4L18 19.2H14L12.6 22.5H9.5L16 8.5ZM16 13L14.9 16.4H17.1L16 13Z"
-                          fill="#EEF7F7"
-                        />
-                      </svg>
-                      <Text fz={15} fw={800} style={{ letterSpacing: "-0.02em" }}>
-                        ACADION
-                      </Text>
-                    </Group>
+      <Box
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
+          height: "100%",
+        }}
+      >
+        <Box
+          px={{ base: 24, sm: 48 }}
+          py={24}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            alignItems: "center",
+            backgroundColor: "var(--acadion-surface)",
+          }}
+        >
+          <Stack gap="lg" w="100%" maw={390}>
+            <Group gap="xs">
+              <AcadionMark />
+              <Text fw={700} fz={16} style={{ letterSpacing: "0.02em" }}>
+                ACADION
+              </Text>
+            </Group>
 
-                    <Title order={1} fz={26} fw={800} lh={1.2}>
-                      {locale === "ar" ? "طلب صلاحية دخول" : "Request workspace access"}
-                    </Title>
-                    <Text fz={14} c="var(--acadion-text-secondary)" mt={6}>
-                      {locale === "ar"
-                        ? "أدخل بياناتك الجامعية. سيقوم مسؤول النظام بمراجعة الطلب وتحديد الدور المناسب."
-                        : "Submit your university details. An administrator will review your request and assign your role."}
-                    </Text>
-                  </Box>
-
-                  <form onSubmit={handleSubmit}>
-                    <Stack gap="md">
-                      {error && (
-                        <Alert
-                          color="red"
-                          variant="light"
-                          icon={<IconAlertCircle size={16} />}
-                          role="alert"
-                        >
-                          {error}
-                        </Alert>
-                      )}
-
-                      <TextInput
-                        size="md"
-                        label={locale === "ar" ? "الاسم الكامل" : "Full name"}
-                        placeholder={locale === "ar" ? "د. سارة أحمد" : "Dr. Sara Ahmed"}
-                        autoComplete="name"
-                        leftSection={<IconUser size={17} stroke={1.7} />}
-                        required
-                        disabled={submitting}
-                        value={name}
-                        onChange={(e) => setName(e.currentTarget.value)}
-                      />
-
-                      <TextInput
-                        size="md"
-                        label={t("emailLabel")}
-                        placeholder="advisor@university.edu"
-                        type="email"
-                        autoComplete="email"
-                        leftSection={<IconMail size={17} stroke={1.7} />}
-                        required
-                        disabled={submitting}
-                        value={email}
-                        onChange={(e) => setEmail(e.currentTarget.value)}
-                      />
-
-                      <PasswordInput
-                        size="md"
-                        label={t("passwordLabel")}
-                        description={
-                          locale === "ar" ? "8 أحرف على الأقل" : "Minimum 8 characters"
-                        }
-                        placeholder={t("passwordPlaceholder")}
-                        autoComplete="new-password"
-                        leftSection={<IconLock size={17} stroke={1.7} />}
-                        required
-                        disabled={submitting}
-                        value={password}
-                        onChange={(e) => setPassword(e.currentTarget.value)}
-                      />
-
-                      <Button
-                        type="submit"
-                        size="md"
-                        fullWidth
-                        loading={submitting}
-                        mt={4}
-                        rightSection={<IconArrowRight size={17} />}
-                      >
-                        {locale === "ar" ? "إرسال طلب الدخول" : "Submit access request"}
-                      </Button>
-                    </Stack>
-                  </form>
-
-                  <Divider color="var(--acadion-border)" />
-
-                  <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                    <Text fz={13} c="var(--acadion-text-secondary)">
-                      {locale === "ar" ? "لديك حساب معتمد بالفعل؟" : "Already have an account?"}
-                    </Text>
-                    <Button component={Link} href="/login" variant="subtle" size="compact-sm">
-                      {locale === "ar" ? "تسجيل الدخول" : "Sign in"}
-                    </Button>
-                  </Group>
-
-                  <Text fz={12} c="var(--acadion-text-secondary)" ta="center">
-                    {t("responsibleDisclaimer")}
+            {submitted ? (
+              <Stack gap="md">
+                <Box
+                  w={44}
+                  h={44}
+                  style={{
+                    borderRadius: 10,
+                    backgroundColor: "var(--acadion-risk-low-bg)",
+                    color: "var(--acadion-risk-low-text)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <IconCheck size={22} />
+                </Box>
+                <Title order={1} fz={24} fw={700}>
+                  {isAr ? "تم استلام طلبك" : "Request received"}
+                </Title>
+                <Text fz={14} c="var(--acadion-text-secondary)" lh={1.6}>
+                  {isAr
+                    ? `تم تسجيل طلب الحساب للبريد ${submitted.email}. سيقوم مدير النظام بمراجعته وتفعيل صلاحيتك قريباً.`
+                    : `Your access request for ${submitted.email} is pending administrator review. You will be able to sign in once approved.`}
+                </Text>
+                <Button
+                  component={Link}
+                  href="/login"
+                  variant="default"
+                  leftSection={<IconArrowLeft size={15} />}
+                >
+                  {isAr ? "العودة لتسجيل الدخول" : "Back to sign in"}
+                </Button>
+              </Stack>
+            ) : (
+              <>
+                <Box>
+                  <Title order={1} fz={26} fw={700} lh={1.2} style={{ letterSpacing: "-0.02em" }}>
+                    {isAr ? "طلب صلاحية الوصول" : "Request access"}
+                  </Title>
+                  <Text fz={14} c="var(--acadion-text-secondary)" mt={6}>
+                    {isAr
+                      ? "تُراجع الحسابات الجديدة من قِبل مدير النظام قبل تفعيلها."
+                      : "New university accounts are reviewed and assigned a role by an administrator."}
                   </Text>
-                </Stack>
-              )}
-            </Card>
-          </Grid.Col>
+                </Box>
 
-          <Grid.Col span={{ base: 12, md: 7 }}>
-            <AuthConstellationPanel />
-          </Grid.Col>
-        </Grid>
-      </Container>
+                {error && (
+                  <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />} role="alert">
+                    <Text fz={13}>{error}</Text>
+                  </Alert>
+                )}
+
+                <form onSubmit={handleSubmit}>
+                  <Stack gap="sm">
+                    <TextInput
+                      label={isAr ? "الاسم الكامل" : "Full name"}
+                      placeholder={isAr ? "د. سارة أحمد" : "Dr. Sara Ahmed"}
+                      required
+                      minLength={2}
+                      leftSection={<IconUser size={15} />}
+                      value={name}
+                      onChange={(e) => setName(e.currentTarget.value)}
+                    />
+                    <TextInput
+                      label={isAr ? "البريد الجامعي" : "University email"}
+                      placeholder="name@university.edu"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      leftSection={<IconMail size={15} />}
+                      value={email}
+                      onChange={(e) => setEmail(e.currentTarget.value)}
+                    />
+                    <PasswordInput
+                      label={isAr ? "كلمة المرور" : "Password"}
+                      placeholder={isAr ? "٨ أحرف على الأقل" : "At least 8 characters"}
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      leftSection={<IconLock size={15} />}
+                      value={password}
+                      onChange={(e) => setPassword(e.currentTarget.value)}
+                      onKeyDown={handleKeyEvent}
+                      onKeyUp={handleKeyEvent}
+                    />
+                    {capsLockOn && (
+                      <Text fz={12} c="var(--acadion-risk-medium-text)" fw={600}>
+                        {isAr ? "تنبيه: زر الأحرف الكبيرة (Caps Lock) مفعّل." : "Caps Lock is on."}
+                      </Text>
+                    )}
+                    <Button type="submit" fullWidth mt={4} size="md" loading={submitting}>
+                      {isAr ? "إرسال الطلب" : "Submit request"}
+                    </Button>
+                  </Stack>
+                </form>
+
+                <Group justify="center" gap={6}>
+                  <Text fz={13} c="var(--acadion-text-secondary)">
+                    {isAr ? "لديك حساب بالفعل؟" : "Already have an account?"}
+                  </Text>
+                  <Button component={Link} href="/login" variant="subtle" size="compact-sm" px={4}>
+                    {isAr ? "تسجيل الدخول" : "Sign in"}
+                  </Button>
+                </Group>
+              </>
+            )}
+          </Stack>
+        </Box>
+
+        <AuthUniversityPanel />
+      </Box>
     </Box>
   );
 }

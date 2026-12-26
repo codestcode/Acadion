@@ -309,13 +309,18 @@ def test_csv_validation_batch_screening_export_students_and_analytics(
 def test_models_registry_and_admin_endpoints(
     client: TestClient, admin_headers: dict[str, str], advisor_headers: dict[str, str]
 ) -> None:
-    models_resp = client.get("/api/v1/models", headers=advisor_headers)
+    # Per Task 3 RBAC: only Admin sees model details & chooses active model
+    assert client.get("/api/v1/models", headers=advisor_headers).status_code == 403
+    assert client.get("/api/v1/models/lightgbm/metrics", headers=advisor_headers).status_code == 403
+
+    models_resp = client.get("/api/v1/models", headers=admin_headers)
     assert models_resp.status_code == 200
     models_list = models_resp.json()
-    assert len(models_list) == 7
+    assert len(models_list) >= 9
     assert any(m["name"] == "lightgbm" and m["is_production"] for m in models_list)
+    assert any(m["name"] == "confirmed_ensemble" for m in models_list)
 
-    lgb_metrics = client.get("/api/v1/models/lightgbm/metrics", headers=advisor_headers)
+    lgb_metrics = client.get("/api/v1/models/lightgbm/metrics", headers=admin_headers)
     assert lgb_metrics.status_code == 200
     assert lgb_metrics.json()["confusion_matrix"] == [[570, 31], [62, 222]]
     assert lgb_metrics.json()["roc_curve"] is None

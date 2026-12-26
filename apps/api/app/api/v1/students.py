@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_accessible_cohort_ids, get_current_user
+from app.api.deps import get_accessible_cohort_ids, get_current_user, require_roles
 from app.core.errors import AppError
 from app.db.models import Case, Cohort, Prediction, Student, User
 from app.db.session import get_db
@@ -16,6 +16,7 @@ from app.schemas.students import (
     PredictionRecordRead,
     StudentDetailResponse,
     StudentListItem,
+    StudentUpdateRequest,
 )
 from app.services.audit_service import record_audit_log
 
@@ -23,11 +24,25 @@ router = APIRouter(prefix="/students", tags=["Students"])
 
 
 def _get_accessible_student(db: Session, student_id: str, user: User) -> Student:
+    if user.role == "viewer":
+        raise AppError(
+            code="FORBIDDEN",
+            message="Students must access their own data via the Student Portal.",
+            status_code=403,
+        )
     student = db.get(Student, student_id)
     if student is None or student.deleted_at is not None:
         raise AppError(code="STUDENT_NOT_FOUND", message="Student not found.", status_code=404)
+    if user.role == "admin":
+        return student
+    if student.advisor_id is not None and student.advisor_id != user.id:
+        raise AppError(
+            code="FORBIDDEN",
+            message="This student is assigned to another professor.",
+            status_code=403,
+        )
     allowed = set(get_accessible_cohort_ids(db, user))
-    if student.cohort_id not in allowed:
+    if student.cohort_id not in allowed and student.advisor_id != user.id:
         raise AppError(
             code="FORBIDDEN",
             message="You do not have access to this student.",
@@ -58,16 +73,16 @@ def list_students(
     ] = Query(default="risk_desc"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=200),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("admin", "advisor")),
     db: Session = Depends(get_db),
 ) -> PaginatedStudentsResponse:
     allowed_ids = get_accessible_cohort_ids(db, current_user)
-    if not allowed_ids:
+    if not allowed_ids and current_user.role != "admin":
         return PaginatedStudentsResponse(
             items=[], total=0, page=page, page_size=page_size, total_pages=0
         )
 
-    if cohort_id and cohort_id not in set(allowed_ids):
+    if cohort_id and current_user.role != "admin" and cohort_id not in set(allowed_ids):
         raise AppError(code="FORBIDDEN", message="Cohort not accessible.", status_code=403)
 
     active_case_subq = (
@@ -87,11 +102,19 @@ def list_students(
         .outerjoin(Prediction, Student.latest_prediction_id == Prediction.id)
         .outerjoin(active_case_subq, Student.id == active_case_subq.c.student_id)
         .where(
-            Student.cohort_id.in_(allowed_ids),
             Student.deleted_at.is_(None),
             Cohort.deleted_at.is_(None),
         )
     )
+    if current_user.role == "advisor":
+        base = base.where(
+            or_(
+                Student.advisor_id == current_user.id,
+                and_(Student.advisor_id.is_(None), Student.cohort_id.in_(allowed_ids)),
+            )
+        )
+    elif current_user.role != "admin":
+        base = base.where(Student.cohort_id.in_(allowed_ids))
 
     if cohort_id:
         base = base.where(Student.cohort_id == cohort_id)
@@ -147,6 +170,8 @@ def list_students(
         StudentListItem(
             id=student.id,
             external_student_id=student.external_student_id,
+            email=student.email,
+            advisor_id=student.advisor_id,
             cohort_id=student.cohort_id,
             course=student.course,
             debtor=student.debtor,
@@ -191,6 +216,8 @@ def get_student_detail(
     return StudentDetailResponse(
         id=student.id,
         external_student_id=student.external_student_id,
+        email=student.email,
+        advisor_id=student.advisor_id,
         cohort_id=student.cohort_id,
         course=student.course,
         debtor=student.debtor,
@@ -206,6 +233,41 @@ def get_student_detail(
         created_at=student.created_at,
         updated_at=student.updated_at,
     )
+
+
+@router.patch("/{student_id}", response_model=StudentDetailResponse)
+def update_student(
+    student_id: str,
+    payload: StudentUpdateRequest,
+    current_user: User = Depends(require_roles("admin", "advisor")),
+    db: Session = Depends(get_db),
+) -> StudentDetailResponse:
+    student = _get_accessible_student(db, student_id, current_user)
+    if payload.email is not None:
+        student.email = str(payload.email).strip().lower()
+    if payload.advisor_id is not None:
+        if current_user.role != "admin":
+            raise AppError(
+                code="FORBIDDEN",
+                message="Only administrators can reassign students to professors.",
+                status_code=403,
+            )
+        advisor = db.get(User, payload.advisor_id)
+        if advisor is None or advisor.role not in ("advisor", "admin"):
+            raise AppError(code="INVALID_ADVISOR", message="Target professor not found.", status_code=404)
+        student.advisor_id = advisor.id
+
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="student.update",
+        entity_type="student",
+        entity_id=student.id,
+        metadata={"email_updated": payload.email is not None, "advisor_updated": payload.advisor_id is not None},
+    )
+    db.commit()
+    db.refresh(student)
+    return get_student_detail(student_id=student.id, current_user=current_user, db=db)
 
 
 @router.get("/{student_id}/predictions", response_model=list[PredictionRecordRead])
