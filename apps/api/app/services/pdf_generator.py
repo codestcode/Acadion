@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 import re
+import textwrap
+from xml.sax.saxutils import escape as xml_escape
 
 import arabic_reshaper
 from bidi.algorithm import get_display
@@ -15,6 +17,7 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
+    Image as RLImage,
     KeepTogether,
     Paragraph,
     SimpleDocTemplate,
@@ -41,19 +44,22 @@ RISK_LOW = colors.HexColor("#16A34A")
 
 
 def _ensure_unicode_font() -> str:
-    """Register a TrueType font that supports both Latin and Arabic glyphs."""
+    """Register a bundled TrueType font that supports both Latin and Arabic glyphs everywhere."""
     global _FONT_REGISTERED
     if _FONT_REGISTERED:
         return _FONT_REGISTERED
 
+    bundled = Path(__file__).resolve().parents[1] / "assets" / "fonts" / "DejaVuSans.ttf"
     candidate_paths = [
-        # Linux / Docker fonts
+        # Bundled open-source Arabic + Latin font (works identically on Windows & Azure Linux)
+        bundled,
+        # Linux / Docker system fonts
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
         Path("/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf"),
         Path("/usr/share/fonts/truetype/freefont/FreeSans.ttf"),
         # Windows system fonts (Arabic + Latin)
-        Path("C:/Windows/Fonts/arial.ttf"),
         Path("C:/Windows/Fonts/tahoma.ttf"),
+        Path("C:/Windows/Fonts/arial.ttf"),
         Path("C:/Windows/Fonts/segoeui.ttf"),
     ]
     for path in candidate_paths:
@@ -69,14 +75,29 @@ def _ensure_unicode_font() -> str:
     return _FONT_REGISTERED
 
 
-def shape_text(text: str) -> str:
-    """Apply Arabic glyph reshaping and BiDi reordering when Arabic characters are present."""
+def shape_text(text: str, max_chars: int = 72, for_canvas: bool = False) -> str:
+    """Apply Arabic glyph reshaping and line-by-line BiDi reordering for crisp RTL rendering.
+
+    Wrapping BEFORE BiDi reordering prevents ReportLab Paragraph from reversing line order
+    on multi-line Arabic sentences.
+    """
     if not text:
         return ""
-    if _ARABIC_RE.search(text):
+    if not _ARABIC_RE.search(text):
+        return text if for_canvas else xml_escape(text)
+
+    if for_canvas or len(text) <= max_chars:
         reshaped = arabic_reshaper.reshape(text)
-        return get_display(reshaped)
-    return text
+        visual = get_display(reshaped)
+        return visual if for_canvas else xml_escape(visual)
+
+    lines: list[str] = []
+    for raw_line in text.splitlines():
+        wrapped = textwrap.wrap(raw_line, width=max_chars, break_long_words=False) or [""]
+        for seg in wrapped:
+            reshaped = arabic_reshaper.reshape(seg)
+            lines.append(xml_escape(get_display(reshaped)))
+    return "<br/>".join(lines)
 
 
 def _make_styles(font_name: str, is_ar: bool) -> dict[str, ParagraphStyle]:
@@ -142,17 +163,123 @@ def _make_styles(font_name: str, is_ar: bool) -> dict[str, ParagraphStyle]:
     }
 
 
-def _draw_page_footer(canvas, doc, footer_note: str, font_name: str) -> None:
+_AR_RISK_TIER = {
+    "high": "خطر مرتفع",
+    "medium": "خطر متوسط",
+    "low": "خطر منخفض",
+}
+
+_AR_CASE_STATUS = {
+    "new": "جديدة",
+    "contacted": "تم التواصل",
+    "in_progress": "قيد المتابعة",
+    "resolved": "تم الحل",
+    "dropped_out": "ترك الدراسة",
+}
+
+_AR_DRIVER_CODE = {
+    "zero_approved_sem2": "لم يجتز أي مقرر في الفصل الثاني (نسبة النجاح 0%)",
+    "low_sem2_pass_rate": "انخفاض نسبة النجاح في الفصل الثاني (أقل من 50%)",
+    "sem1_to_sem2_drop": "تراجع نسبة النجاح بين الفصل الأول والفصل الثاني",
+    "sem1_to_sem2_grade_drop": "انخفاض متوسط الدرجات بين الفصل الأول والفصل الثاني",
+    "tuition_overdue": "الرسوم الدراسية غير مسددة في موعدها",
+    "debtor": "توجد مديونية مالية مستحقة للجامعة",
+    "no_scholarship": "لا يحصل الطالب على منحة دراسية",
+    "older_age": "العمر عند الالتحاق 25 عاماً فأكثر",
+}
+
+_AR_INTERVENTION_CAT = {
+    "Academic Support": "دعم أكاديمي",
+    "Financial Support": "دعم مالي",
+    "Urgent Advisor Follow-Up": "متابعة عاجلة من المرشد الأكاديمي",
+    "Routine Check-In": "متابعة دورية",
+}
+
+_AR_INTERVENTION_ACTION = {
+    "Schedule tutoring and academic advising review": "جدولة جلسات تقوية ومراجعة خطة الإرشاد الأكاديمي",
+    "Initiate immediate 1-on-1 advisor outreach within 48 hours": "بدء تواصل فردي عاجل من المرشد الأكاديمي خلال ٤٨ ساعة",
+    "Refer to financial aid office for tuition payment plan": "الإحالة إلى مكتب الدعم المالي لترتيب خطة سداد الرسوم",
+    "Review scholarship eligibility and emergency grant options": "مراجعة أهلية المنح الدراسية وخيارات الدعم الطارئ",
+    "Conduct proactive mid-semester progress check-in": "إجراء متابعة استباقية للتقدم الدراسي في منتصف الفصل",
+    "Continue standard periodic advising check-ins": "الاستمرار في جلسات المتابعة الإرشادية الدورية",
+}
+
+_AR_PRIORITY = {
+    "high": "أولوية عالية",
+    "medium": "أولوية متوسطة",
+    "low": "أولوية منخفضة",
+}
+
+
+def _translate_driver_ar(code: str, fallback: str) -> str:
+    if code in _AR_DRIVER_CODE:
+        return _AR_DRIVER_CODE[code]
+    low = fallback.lower()
+    if "passed" in low and "semester 2" in low:
+        return "انخفاض عدد المقررات المجتازة في الفصل الثاني"
+    if "pass rate dropped" in low:
+        return "تراجع ملحوظ في نسبة النجاح بين الفصل الأول والفصل الثاني"
+    if "no scholarship" in low:
+        return "لا توجد منحة دراسية مسجّلة لتخفيف العبء المالي"
+    if "enrolled at age" in low:
+        return "الالتحاق بعمر أكبر قد يرتبط بالتزامات إضافية خارج الدراسة"
+    if "tuition" in low:
+        return "تأخر في سداد الرسوم الدراسية"
+    if "debtor" in low:
+        return "وجود مديونية مالية مستحقة للجامعة"
+    return fallback
+
+
+def _draw_page_footer(canvas, doc, footer_note: str, font_name: str, is_ar: bool = False) -> None:
     canvas.saveState()
     canvas.setStrokeColor(BORDER_COLOR)
     canvas.setLineWidth(0.5)
     canvas.line(18 * mm, 16 * mm, A4[0] - 18 * mm, 16 * mm)
     canvas.setFont(font_name, 8)
     canvas.setFillColor(SLATE_MUTED)
-    canvas.drawString(18 * mm, 11 * mm, shape_text(footer_note))
-    page_label = f"Page {doc.page}"
-    canvas.drawRightString(A4[0] - 18 * mm, 11 * mm, page_label)
+    page_label = shape_text(f"صفحة {doc.page}", for_canvas=True) if is_ar else f"Page {doc.page}"
+    if is_ar:
+        canvas.drawRightString(A4[0] - 18 * mm, 11 * mm, shape_text(footer_note, for_canvas=True))
+        canvas.drawString(18 * mm, 11 * mm, page_label)
+    else:
+        canvas.drawString(18 * mm, 11 * mm, shape_text(footer_note, for_canvas=True))
+        canvas.drawRightString(A4[0] - 18 * mm, 11 * mm, page_label)
     canvas.restoreState()
+
+
+def _build_header_banner(title_text: str, sub_text: str, styles: dict[str, ParagraphStyle], is_ar: bool) -> Table:
+    """Build a crisp A4 header banner featuring the official ACADION logo mark."""
+    logo_path = Path(__file__).resolve().parents[1] / "assets" / "brand" / "acadion-icon.png"
+    text_block = [
+        Paragraph(shape_text(title_text, max_chars=52), styles["title"]),
+        Paragraph(shape_text(sub_text, max_chars=70), styles["subtitle"]),
+    ]
+    if logo_path.exists():
+        logo = RLImage(str(logo_path), width=13 * mm, height=13 * mm)
+        if is_ar:
+            row = [[text_block, logo]]
+            widths = [156 * mm, 18 * mm]
+        else:
+            row = [[logo, text_block]]
+            widths = [18 * mm, 156 * mm]
+    else:
+        row = [[text_block]]
+        widths = [174 * mm]
+
+    tbl = Table(row, colWidths=widths)
+    tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), PETROL_DARK),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 10),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+                ("LEFTPADDING", (0, 0), (-1, -1), 12),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+            ]
+        )
+    )
+    return tbl
 
 
 def generate_student_feedback_pdf(
@@ -183,33 +310,15 @@ def generate_student_feedback_pdf(
 
     story: list = []
 
-    # Header banner
-    header_tbl = Table(
-        [
-            [Paragraph(shape_text(feedback.headline), styles["title"])],
-            [
-                Paragraph(
-                    shape_text(
-                        f"ACADION · {student.external_student_id} · {now_str}"
-                    ),
-                    styles["subtitle"],
-                )
-            ],
-        ],
-        colWidths=[174 * mm],
-    )
-    header_tbl.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, -1), PETROL_DARK),
-                ("TOPPADDING", (0, 0), (-1, 0), 12),
-                ("BOTTOMPADDING", (0, -1), (-1, -1), 12),
-                ("LEFTPADDING", (0, 0), (-1, -1), 14),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 14),
-            ]
+    # Header banner with official ACADION brand mark
+    story.append(
+        _build_header_banner(
+            feedback.headline,
+            f"ACADION · {student.external_student_id} · {now_str}",
+            styles,
+            is_ar,
         )
     )
-    story.append(header_tbl)
     story.append(Spacer(1, 10))
 
     # Friendly Opening Notice
@@ -348,8 +457,8 @@ def generate_student_feedback_pdf(
     )
     doc.build(
         story,
-        onFirstPage=lambda c, d: _draw_page_footer(c, d, footer_note, font_name),
-        onLaterPages=lambda c, d: _draw_page_footer(c, d, footer_note, font_name),
+        onFirstPage=lambda c, d: _draw_page_footer(c, d, footer_note, font_name, is_ar),
+        onLaterPages=lambda c, d: _draw_page_footer(c, d, footer_note, font_name, is_ar),
     )
     return buf.getvalue()
 
@@ -388,52 +497,66 @@ def generate_advisor_report_pdf(
         if is_ar
         else f"Advisor Early-Warning Briefing — {student.external_student_id}"
     )
+    model_name = latest_prediction.model_name if latest_prediction else "N/A"
+    model_ver = latest_prediction.model_version if latest_prediction else "1.0"
     sub_text = (
-        f"Generated {now_str} · Model: {latest_prediction.model_name if latest_prediction else 'N/A'} "
-        f"v{latest_prediction.model_version if latest_prediction else '1.0'}"
+        f"تاريخ التقرير: {now_str} · النموذج: {model_name} (الإصدار {model_ver})"
+        if is_ar
+        else f"Generated {now_str} · Model: {model_name} v{model_ver}"
     )
-    header_tbl = Table(
-        [
-            [Paragraph(shape_text(title_text), styles["title"])],
-            [Paragraph(shape_text(sub_text), styles["subtitle"])],
-        ],
-        colWidths=[174 * mm],
-    )
-    header_tbl.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, -1), PETROL_DARK),
-                ("TOPPADDING", (0, 0), (-1, 0), 12),
-                ("BOTTOMPADDING", (0, -1), (-1, -1), 12),
-                ("LEFTPADDING", (0, 0), (-1, -1), 14),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 14),
-            ]
-        )
-    )
-    story.append(header_tbl)
+    story.append(_build_header_banner(title_text, sub_text, styles, is_ar))
     story.append(Spacer(1, 10))
 
     # Risk Summary Strip
-    prob_pct = f"{latest_prediction.dropout_probability * 100:.1f}%" if latest_prediction else "Unscreened"
-    tier = (latest_prediction.risk_level.upper() if latest_prediction else "N/A")
-    case_status = active_case.status if active_case else "No active case"
-    summary_tbl = Table(
-        [
-            [
-                Paragraph(shape_text("Dropout Probability" if not is_ar else "احتمالية التسرب"), styles["muted"]),
-                Paragraph(shape_text("Risk Tier" if not is_ar else "مستوى الخطورة"), styles["muted"]),
-                Paragraph(shape_text("Case Status" if not is_ar else "حالة المتابعة"), styles["muted"]),
-                Paragraph(shape_text("Assigned Advisor" if not is_ar else "المرشد المسؤول"), styles["muted"]),
-            ],
-            [
-                Paragraph(shape_text(prob_pct), styles["h2"]),
-                Paragraph(shape_text(tier), styles["h2"]),
-                Paragraph(shape_text(case_status), styles["cell"]),
-                Paragraph(shape_text(advisor.name if advisor else "Unassigned"), styles["cell"]),
-            ],
-        ],
-        colWidths=[42 * mm, 36 * mm, 44 * mm, 52 * mm],
+    prob_pct = (
+        f"{latest_prediction.dropout_probability * 100:.1f}%"
+        if latest_prediction
+        else ("غير مفحوص" if is_ar else "Unscreened")
     )
+    tier = (
+        _AR_RISK_TIER.get(latest_prediction.risk_level, latest_prediction.risk_level)
+        if (is_ar and latest_prediction)
+        else (latest_prediction.risk_level.upper() if latest_prediction else ("غير متاح" if is_ar else "N/A"))
+    )
+    case_status = (
+        _AR_CASE_STATUS.get(active_case.status, active_case.status)
+        if (is_ar and active_case)
+        else (active_case.status if active_case else ("لا توجد حالة نشطة" if is_ar else "No active case"))
+    )
+    advisor_label = advisor.name if advisor else ("غير معيّن" if is_ar else "Unassigned")
+
+    summary_headers = (
+        [
+            Paragraph(shape_text("المرشد الأكاديمي"), styles["muted"]),
+            Paragraph(shape_text("حالة المتابعة"), styles["muted"]),
+            Paragraph(shape_text("مستوى الخطر"), styles["muted"]),
+            Paragraph(shape_text("احتمال ترك الدراسة"), styles["muted"]),
+        ]
+        if is_ar
+        else [
+            Paragraph("Dropout Probability", styles["muted"]),
+            Paragraph("Risk Tier", styles["muted"]),
+            Paragraph("Case Status", styles["muted"]),
+            Paragraph("Assigned Advisor", styles["muted"]),
+        ]
+    )
+    summary_values = (
+        [
+            Paragraph(shape_text(advisor_label), styles["cell"]),
+            Paragraph(shape_text(case_status), styles["cell"]),
+            Paragraph(shape_text(tier), styles["h2"]),
+            Paragraph(shape_text(prob_pct), styles["h2"]),
+        ]
+        if is_ar
+        else [
+            Paragraph(shape_text(prob_pct), styles["h2"]),
+            Paragraph(shape_text(tier), styles["h2"]),
+            Paragraph(shape_text(case_status), styles["cell"]),
+            Paragraph(shape_text(advisor_label), styles["cell"]),
+        ]
+    )
+    summary_widths = [52 * mm, 44 * mm, 36 * mm, 42 * mm] if is_ar else [42 * mm, 36 * mm, 44 * mm, 52 * mm]
+    summary_tbl = Table([summary_headers, summary_values], colWidths=summary_widths)
     summary_tbl.setStyle(
         TableStyle(
             [
@@ -443,15 +566,61 @@ def generate_advisor_report_pdf(
                 ("TOPPADDING", (0, 0), (-1, -1), 6),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
                 ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
             ]
         )
     )
     story.append(KeepTogether([summary_tbl]))
     story.append(Spacer(1, 10))
 
-    # Academic Record Table (Sem 1 vs Sem 2)
-    acad_tbl = Table(
-        [
+    # Academic Record Table (Sem 1 vs Sem 2, full RTL column order when Arabic)
+    tuition_str = (
+        ("الرسوم: منتظمة" if student.tuition_fees_up_to_date == 1 else "الرسوم: متأخرة")
+        if is_ar
+        else f"Tuition: {'Up to date' if student.tuition_fees_up_to_date == 1 else 'Overdue'}"
+    )
+    debt_schol_str = (
+        f"مديونية: {'نعم' if student.debtor == 1 else 'لا'} | منحة: {'نعم' if student.scholarship_holder == 1 else 'لا'}"
+        if is_ar
+        else f"Debtor: {'Yes' if student.debtor == 1 else 'No'} | Scholarship: {'Yes' if student.scholarship_holder == 1 else 'No'}"
+    )
+
+    if is_ar:
+        acad_rows = [
+            [
+                Paragraph(shape_text("الفصل الثاني"), styles["cell"]),
+                Paragraph(shape_text("الفصل الأول"), styles["cell"]),
+                Paragraph(shape_text("المؤشر"), styles["cell"]),
+            ],
+            [
+                Paragraph(str(f.get("cu_2nd_sem_enrolled", 0)), styles["cell"]),
+                Paragraph(str(f.get("cu_1st_sem_enrolled", 0)), styles["cell"]),
+                Paragraph(shape_text("المقررات المسجلة"), styles["cell"]),
+            ],
+            [
+                Paragraph(str(f.get("cu_2nd_sem_approved", 0)), styles["cell"]),
+                Paragraph(str(f.get("cu_1st_sem_approved", 0)), styles["cell"]),
+                Paragraph(shape_text("المقررات المجتازة"), styles["cell"]),
+            ],
+            [
+                Paragraph(f"{student.sem2_pass_rate * 100:.0f}%", styles["cell"]),
+                Paragraph(f"{student.sem1_pass_rate * 100:.0f}%", styles["cell"]),
+                Paragraph(shape_text("نسبة النجاح"), styles["cell"]),
+            ],
+            [
+                Paragraph(f"{float(f.get('cu_2nd_sem_grade', 0)):.2f}", styles["cell"]),
+                Paragraph(f"{float(f.get('cu_1st_sem_grade', 0)):.2f}", styles["cell"]),
+                Paragraph(shape_text("متوسط الدرجات (من 20)"), styles["cell"]),
+            ],
+            [
+                Paragraph(shape_text(debt_schol_str), styles["cell"]),
+                Paragraph(shape_text(tuition_str), styles["cell"]),
+                Paragraph(shape_text("الوضع المالي"), styles["cell"]),
+            ],
+        ]
+        acad_widths = [60 * mm, 60 * mm, 54 * mm]
+    else:
+        acad_rows = [
             [
                 Paragraph("Metric", styles["cell"]),
                 Paragraph("Semester 1", styles["cell"]),
@@ -479,18 +648,13 @@ def generate_advisor_report_pdf(
             ],
             [
                 Paragraph("Financial Standing", styles["cell"]),
-                Paragraph(
-                    f"Tuition: {'Up to date' if student.tuition_fees_up_to_date == 1 else 'Overdue'}",
-                    styles["cell"],
-                ),
-                Paragraph(
-                    f"Debtor: {'Yes' if student.debtor == 1 else 'No'} | Scholarship: {'Yes' if student.scholarship_holder == 1 else 'No'}",
-                    styles["cell"],
-                ),
+                Paragraph(tuition_str, styles["cell"]),
+                Paragraph(debt_schol_str, styles["cell"]),
             ],
-        ],
-        colWidths=[54 * mm, 60 * mm, 60 * mm],
-    )
+        ]
+        acad_widths = [54 * mm, 60 * mm, 60 * mm]
+
+    acad_tbl = Table(acad_rows, colWidths=acad_widths)
     acad_tbl.setStyle(
         TableStyle(
             [
@@ -499,6 +663,7 @@ def generate_advisor_report_pdf(
                 ("TOPPADDING", (0, 0), (-1, -1), 5),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
                 ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
             ]
         )
     )
@@ -519,18 +684,24 @@ def generate_advisor_report_pdf(
     reasons = (latest_prediction.reasons or []) if latest_prediction else []
     driver_block = [
         Paragraph(
-            shape_text("العوامل الرئيسية المؤثرة" if is_ar else "Main Contributing Factors"),
+            shape_text("أبرز عوامل احتمال ترك الدراسة" if is_ar else "Main Contributing Factors"),
             styles["h2"],
         )
     ]
     if reasons:
         for r in reasons[:6]:
-            direction = "+" if r.get("direction") == "risk" else "-"
-            driver_block.append(
-                Paragraph(shape_text(f"[{direction}] {r.get('label', '')}"), styles["body"])
-            )
+            code = r.get("code", "")
+            raw_label = r.get("label", "")
+            label = _translate_driver_ar(code, raw_label) if is_ar else raw_label
+            bullet = "•" if is_ar else ("+" if r.get("direction") == "risk" else "-")
+            driver_block.append(Paragraph(shape_text(f"{bullet} {label}"), styles["body"]))
     else:
-        driver_block.append(Paragraph("No prediction factors recorded yet.", styles["muted"]))
+        driver_block.append(
+            Paragraph(
+                shape_text("لا توجد عوامل مسجلة بعد." if is_ar else "No prediction factors recorded yet."),
+                styles["muted"],
+            )
+        )
     story.append(KeepTogether(driver_block))
     story.append(Spacer(1, 8))
 
@@ -544,16 +715,28 @@ def generate_advisor_report_pdf(
     ]
     if interventions:
         for inv in interventions:
-            int_block.append(
-                Paragraph(
-                    shape_text(
-                        f"• [{inv.get('priority', 'medium').upper()}] {inv.get('category', '')}: {inv.get('action', '')}"
-                    ),
-                    styles["body"],
-                )
-            )
+            cat = inv.get("category", "")
+            raw_action = inv.get("action", "")
+            prio = str(inv.get("priority", "medium")).lower()
+            if is_ar:
+                ar_cat = _AR_INTERVENTION_CAT.get(cat, cat)
+                ar_act = _AR_INTERVENTION_ACTION.get(raw_action, raw_action)
+                ar_prio = _AR_PRIORITY.get(prio, prio)
+                line = f"• [{ar_prio}] {ar_cat}: {ar_act}"
+            else:
+                line = f"• [{prio.upper()}] {cat}: {raw_action}"
+            int_block.append(Paragraph(shape_text(line), styles["body"]))
     else:
-        int_block.append(Paragraph("Standard periodic advising check-in recommended.", styles["body"]))
+        int_block.append(
+            Paragraph(
+                shape_text(
+                    "يُوصى بجلسة متابعة إرشادية دورية."
+                    if is_ar
+                    else "Standard periodic advising check-in recommended."
+                ),
+                styles["body"],
+            )
+        )
     story.append(KeepTogether(int_block))
     story.append(Spacer(1, 8))
 
@@ -561,7 +744,7 @@ def generate_advisor_report_pdf(
     if notes:
         notes_block = [
             Paragraph(
-                shape_text("ملاحظات الحالة" if is_ar else "Case History & Advisor Notes"),
+                shape_text("ملاحظات المرشد الأكاديمي" if is_ar else "Case History & Advisor Notes"),
                 styles["h2"],
             )
         ]
@@ -573,16 +756,20 @@ def generate_advisor_report_pdf(
 
     # Mandatory Disclaimer
     disclaimer = (
-        "تنبيه مهم: هذه التنبؤات مخصصة لدعم قرار المرشد الأكاديمي البشري فقط، ولا يجوز استخدامها أبداً لفرض عقوبات أكاديمية أو مالية تلقائية."
+        "تنبيه مهم: تدعم هذه التنبؤات قرار المرشد الأكاديمي البشري فقط، ولا يجوز استخدامها أبداً لفرض عقوبات أكاديمية أو مالية تلقائية."
         if is_ar
         else "IMPORTANT: Predictions support human academic advisor judgment and must never trigger automatic academic or financial penalties."
     )
     story.append(Paragraph(shape_text(disclaimer), styles["muted"]))
 
-    footer_note = "ACADION · Confidential Advisor Briefing"
+    footer_note = (
+        "ACADION · تقرير سري للمرشد الأكاديمي"
+        if is_ar
+        else "ACADION · Confidential Advisor Briefing"
+    )
     doc.build(
         story,
-        onFirstPage=lambda c, d: _draw_page_footer(c, d, footer_note, font_name),
-        onLaterPages=lambda c, d: _draw_page_footer(c, d, footer_note, font_name),
+        onFirstPage=lambda c, d: _draw_page_footer(c, d, footer_note, font_name, is_ar),
+        onLaterPages=lambda c, d: _draw_page_footer(c, d, footer_note, font_name, is_ar),
     )
     return buf.getvalue()

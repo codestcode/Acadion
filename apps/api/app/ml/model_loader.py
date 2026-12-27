@@ -123,6 +123,14 @@ class ModelRegistry:
         self.loaded_at["confirmed_lightgbm"] = now
         self.bundles["confirmed_ensemble"] = self._load_confirmed_ensemble(artifacts_dir)
         self.loaded_at["confirmed_ensemble"] = now
+        quick_path = artifacts_dir / "quick_lightgbm" / "model.joblib"
+        if quick_path.exists():
+            self.bundles["quick_lightgbm"] = joblib.load(quick_path)
+            self.loaded_at["quick_lightgbm"] = now
+        quick_conf_path = artifacts_dir / "quick_confirmed_lightgbm" / "model.joblib"
+        if quick_conf_path.exists():
+            self.bundles["quick_confirmed_lightgbm"] = joblib.load(quick_conf_path)
+            self.loaded_at["quick_confirmed_lightgbm"] = now
 
     @staticmethod
     def _patch_sklearn_lr(bundle: dict[str, Any]) -> dict[str, Any]:

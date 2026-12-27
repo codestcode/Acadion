@@ -8,6 +8,7 @@ from app.ml.inference import (
     predict_ensemble,
     predict_lightgbm,
     predict_mlp,
+    predict_quick,
     predict_tabular_resnet,
 )
 from app.ml.model_loader import ModelRegistry, registry
@@ -25,6 +26,11 @@ MODEL_ALIASES: dict[str, str] = {
     "confirmed_ensemble": "confirmed_ensemble",
     "confirmed-ensemble": "confirmed_ensemble",
     "confirmed/ensemble": "confirmed_ensemble",
+    "quick": "quick_lightgbm",
+    "quick_lightgbm": "quick_lightgbm",
+    "quick-confirmed": "quick_confirmed_lightgbm",
+    "quick_confirmed": "quick_confirmed_lightgbm",
+    "quick_confirmed_lightgbm": "quick_confirmed_lightgbm",
 }
 
 SERVABLE_MODELS: tuple[str, ...] = (
@@ -48,6 +54,10 @@ _PREDICTORS: dict[str, Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]
     ),
     "confirmed_ensemble": lambda rec, bundle: predict_ensemble(
         rec, bundle, model_name="confirmed_ensemble"
+    ),
+    "quick_lightgbm": predict_quick,
+    "quick_confirmed_lightgbm": lambda rec, bundle: predict_quick(
+        rec, bundle, model_name="quick_confirmed_lightgbm"
     ),
 }
 

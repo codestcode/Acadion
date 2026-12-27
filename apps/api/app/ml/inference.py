@@ -225,3 +225,78 @@ def predict_ensemble(
     }
     blended_prob = float(sum(weights[k] * comp_probs[k] for k in weights))
     return _format_response(model_name, blended_prob, bundle)
+
+
+def _build_quick_features(
+    raw_df: pd.DataFrame,
+    course_averages: pd.DataFrame,
+    overall_averages: pd.Series,
+    cat_cols: list[str],
+    known_categories: dict[str, list[str]],
+    eng_cols: list[str],
+) -> pd.DataFrame:
+    """Compute engineered features for the 15-field Quick LightGBM model."""
+    data = raw_df.copy()
+    enr1 = data["Curricular units 1st sem (enrolled)"]
+    app1 = data["Curricular units 1st sem (approved)"]
+    grd1 = data["Curricular units 1st sem (grade)"]
+    enr2 = data["Curricular units 2nd sem (enrolled)"]
+    app2 = data["Curricular units 2nd sem (approved)"]
+    evl2 = data["Curricular units 2nd sem (evaluations)"]
+    grd2 = data["Curricular units 2nd sem (grade)"]
+
+    data["sem1_pass_rate"] = np.where(enr1 > 0, app1 / enr1, 0.0)
+    data["sem1_failed"] = enr1 - app1
+    data["sem2_pass_rate"] = np.where(enr2 > 0, app2 / enr2, 0.0)
+    data["sem2_failed"] = enr2 - app2
+    data["total_enrolled"] = enr1 + enr2
+    data["total_approved"] = app1 + app2
+    data["approved_change"] = app2 - app1
+    data["total_pass_rate"] = np.where(
+        data["total_enrolled"] > 0, data["total_approved"] / data["total_enrolled"], 0.0
+    )
+    data["total_failed"] = data["sem1_failed"] + data["sem2_failed"]
+    data["pass_rate_change"] = data["sem2_pass_rate"] - data["sem1_pass_rate"]
+    data["sem2_exam_pass_rate"] = np.where(evl2 > 0, app2 / evl2, 0.0)
+    data["grade_change"] = grd2 - grd1
+    data["average_grade"] = (grd1 + grd2) / 2.0
+    data["sem1_score"] = app1 * grd1
+    data["sem2_score"] = app2 * grd2
+    data["zero_approved_sem1"] = (app1 == 0).astype(int)
+    data["zero_approved_sem2"] = (app2 == 0).astype(int)
+    data["zero_eval_sem2"] = (evl2 == 0).astype(int)
+    data["financial_risk"] = data["Debtor"] + (1 - data["Tuition fees up to date"])
+    data["age_log"] = np.log1p(data["Age at enrollment"])
+
+    c_info = data[["Course"]].join(course_averages, on="Course").fillna(overall_averages)
+    data["sem2_approved_vs_course"] = app2 - c_info["avg_sem2_approved"]
+    data["sem2_grade_vs_course"] = grd2 - c_info["avg_sem2_grade"]
+    data["total_approved_vs_course"] = data["total_approved"] - c_info["avg_total_approved"]
+
+    for col in cat_cols:
+        data[col] = pd.Categorical(
+            _normalize_cat_series(data[col]), categories=known_categories[col]
+        )
+    return data[eng_cols]
+
+
+def predict_quick(
+    uci_record: dict[str, Any],
+    bundle: dict[str, Any],
+    model_name: str = "quick_lightgbm",
+) -> dict[str, Any]:
+    """Run 5-fold 15-field Quick LightGBM inference on a single student record."""
+    raw_df = pd.DataFrame([uci_record])[bundle["raw_feature_names"]]
+    cat_cols = bundle["categorical_cols"]
+    probs: list[float] = []
+    for fold in bundle["folds"]:
+        X_eng = _build_quick_features(
+            raw_df,
+            fold["course_averages"],
+            fold["overall_averages"],
+            cat_cols,
+            fold["known_categories"],
+            fold["engineered_cols"],
+        )
+        probs.append(float(fold["model"].predict_proba(X_eng)[0, 1]))
+    return _format_response(model_name, float(np.mean(probs)), bundle)

@@ -34,6 +34,8 @@ ModelNameLiteral = Literal[
     "ensemble",
     "confirmed_lightgbm",
     "confirmed_ensemble",
+    "quick_lightgbm",
+    "quick_confirmed_lightgbm",
 ]
 PredictedLabelLiteral = Literal["Not Dropout", "Dropout", "Graduate"]
 
