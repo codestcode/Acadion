@@ -23,7 +23,7 @@ import { DataTable } from "mantine-datatable";
 import { IconCheck, IconClock, IconShield, IconUserPlus, IconX } from "@tabler/icons-react";
 import { apiRequest, ApiError } from "@/lib/api";
 import { AppShell } from "@/components/layout/app-shell";
-import { useAuth } from "@/components/providers";
+import { useAuth, useI18n } from "@/components/providers";
 import { PageHeader } from "@/components/acadion/page-header";
 import { AdminOperationsPanel } from "@/components/features/admin-operations-panel";
 import type { PaginatedAuditLog, User, UserRole } from "@/types/api";
@@ -36,6 +36,8 @@ const ROLE_OPTIONS: Array<{ value: UserRole; label: string }> = [
 
 export default function AdminPage() {
   const { user } = useAuth();
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
   const queryClient = useQueryClient();
   const isAdmin = user?.role === "admin";
 
@@ -180,8 +182,12 @@ export default function AdminPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Administration"
-        description="Manage institutional user roles and inspect the immutable system audit trail."
+        title={isAr ? "الإدارة" : "Administration"}
+        description={
+          isAr
+            ? "إدارة حسابات المستخدمين والأدوار، طلبات الصلاحية، عبء المرشدين، وسجل التدقيق."
+            : "Manage institutional user roles and inspect the immutable system audit trail."
+        }
       />
 
       {!isAdmin ? (
@@ -214,7 +220,9 @@ export default function AdminPage() {
                   <IconClock size={18} stroke={1.7} color="var(--acadion-primary)" />
                   <Box>
                     <Group gap="xs">
-                      <Title order={2}>Pending access requests</Title>
+                      <Title order={2}>
+                        {isAr ? "طلبات صلاحية الوصول المعلّقة" : "Pending access requests"}
+                      </Title>
                       <Badge
                         size="sm"
                         variant={pendingUsers.length > 0 ? "filled" : "light"}
@@ -224,7 +232,9 @@ export default function AdminPage() {
                       </Badge>
                     </Group>
                     <Text fz={12} c="var(--acadion-text-secondary)">
-                      Self-registered accounts have no access until an administrator assigns a role and approves them.
+                      {isAr
+                        ? "لا تملك الحسابات الجديدة أي صلاحية حتى يوافق عليها مدير النظام ويحدد دورها."
+                        : "Self-registered accounts have no access until an administrator assigns a role and approves them."}
                     </Text>
                   </Box>
                 </Group>
@@ -234,7 +244,7 @@ export default function AdminPage() {
             {pendingUsers.length === 0 ? (
               <Box p="md">
                 <Text fz={13} c="var(--acadion-text-secondary)">
-                  No pending access requests right now.
+                  {isAr ? "لا توجد طلبات وصول معلّقة حالياً." : "No pending access requests right now."}
                 </Text>
               </Box>
             ) : (

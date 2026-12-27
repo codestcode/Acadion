@@ -28,7 +28,7 @@ import {
 } from "@tabler/icons-react";
 import { apiDownloadFile, apiRequest, ApiError } from "@/lib/api";
 import { getCourseLabel } from "@/lib/labels";
-import { useUiPrefs } from "@/components/providers";
+import { useI18n, useUiPrefs } from "@/components/providers";
 
 interface WorkloadResponse {
   professors: Array<{
@@ -69,6 +69,8 @@ interface FairnessDriftResponse {
 
 export function AdminOperationsPanel() {
   const { demoMode } = useUiPrefs();
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
   const queryClient = useQueryClient();
 
   const [selectedStudentIds, setSelectedStudentIds] = React.useState<string[]>([]);
@@ -193,7 +195,9 @@ export function AdminOperationsPanel() {
           <Card p={20} h="100%">
             <Group gap="xs" mb="sm">
               <IconUsersGroup size={18} color="var(--acadion-primary)" />
-              <Title order={2}>Professor (Advisor) Workload</Title>
+              <Title order={2}>
+                {isAr ? "عبء المرشدين الأكاديميين" : "Professor (Advisor) Workload"}
+              </Title>
             </Group>
             <Table.ScrollContainer minWidth={420}>
               <Table verticalSpacing="xs">
@@ -226,7 +230,9 @@ export function AdminOperationsPanel() {
           <Card p={20} h="100%">
             <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
               <Group gap="xs">
-                <Title order={2}>Unassigned Students</Title>
+                <Title order={2}>
+                  {isAr ? "طلاب غير معيّنين" : "Unassigned Students"}
+                </Title>
                 <Badge color="orange" variant="light">
                   {workloadQuery.data?.unassigned_count ?? 0}
                 </Badge>
@@ -301,7 +307,9 @@ export function AdminOperationsPanel() {
             <Group justify="space-between" mb="sm">
               <Group gap="xs">
                 <IconScale size={18} color="var(--acadion-primary)" />
-                <Title order={2}>Fairness & Model Drift Monitor</Title>
+                <Title order={2}>
+                  {isAr ? "مراقبة العدالة وانحراف النموذج" : "Fairness & Model Drift Monitor"}
+                </Title>
               </Group>
               {fairnessQuery.data && (
                 <Badge color={fairnessQuery.data.drift.alert ? "orange" : "green"} variant="light">
@@ -342,7 +350,7 @@ export function AdminOperationsPanel() {
         <Grid.Col span={{ base: 12, lg: 5 }}>
           <Card p={20} h="100%">
             <Title order={2} mb="sm">
-              Risk Thresholds, Excel & Backup
+              {isAr ? "حدود الخطر والتصدير والنسخ الاحتياطي" : "Risk Thresholds, Excel & Backup"}
             </Title>
             <Stack gap="sm">
               <SimpleGrid cols={2} spacing="xs">

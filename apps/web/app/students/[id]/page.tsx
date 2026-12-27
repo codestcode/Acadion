@@ -44,7 +44,7 @@ import {
 } from "@/lib/labels";
 import { formatPct, maskStudentId } from "@/lib/risk";
 import { AppShell } from "@/components/layout/app-shell";
-import { useAuth, useUiPrefs } from "@/components/providers";
+import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
 import { CaseStatusPill } from "@/components/acadion/case-status-pill";
 import { InterventionTag } from "@/components/acadion/intervention-tag";
 import { RiskBadge } from "@/components/acadion/risk-badge";
@@ -64,6 +64,8 @@ export default function StudentDetailPage() {
   const studentId = params?.id ?? "";
   const { user } = useAuth();
   const { activeModel, maskIds } = useUiPrefs();
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
   const queryClient = useQueryClient();
   const canWrite = user?.role === "admin" || user?.role === "advisor";
 
@@ -225,7 +227,7 @@ export default function StudentDetailPage() {
             px={0}
             leftSection={<IconArrowLeft size={14} />}
           >
-            Back to Overview
+            {isAr ? "العودة إلى الرئيسية" : "Back to Overview"}
           </Button>
         </Box>
 
@@ -268,11 +270,12 @@ export default function StudentDetailPage() {
                     )}
                   </Group>
                   <Text fz={14} c="var(--acadion-text-secondary)">
-                    {getCourseLabel(student.course)} · Age {student.age_at_enrollment} · Sem 1{" "}
+                    {getCourseLabel(student.course, locale)} · {isAr ? "العمر" : "Age"}{" "}
+                    {student.age_at_enrollment} · {isAr ? "الفصل ١" : "Sem 1"}{" "}
                     <Text span fw={600} c="var(--acadion-text)" className="tabular-nums">
                       {formatPct(student.sem1_pass_rate, 0)}
                     </Text>{" "}
-                    → Sem 2{" "}
+                    → {isAr ? "الفصل ٢" : "Sem 2"}{" "}
                     <Text span fw={600} c="var(--acadion-text)" className="tabular-nums">
                       {formatPct(student.sem2_pass_rate, 0)}
                     </Text>
@@ -284,7 +287,7 @@ export default function StudentDetailPage() {
                       href={`/students/${student.id}/report`}
                       leftSection={<IconFileText size={14} />}
                     >
-                      Warning &amp; Improvement Report (PDF)
+                      {isAr ? "تقرير الإنذار والتحسين (PDF)" : "Warning & Improvement Report (PDF)"}
                     </Button>
                     {canWrite && !activeCaseId && (
                       <Button
@@ -294,7 +297,7 @@ export default function StudentDetailPage() {
                         loading={openingCase}
                         onClick={handleOpenCase}
                       >
-                        Open intervention case
+                        {isAr ? "فتح حالة متابعة" : "Open intervention case"}
                       </Button>
                     )}
                     {activeCaseId && (
@@ -304,12 +307,12 @@ export default function StudentDetailPage() {
                         leftSection={<IconBriefcase size={14} />}
                         onClick={() => setActiveTab("case")}
                       >
-                        View active case
+                        {isAr ? "عرض حالة المتابعة" : "View active case"}
                       </Button>
                     )}
                     {canWrite && (
                       <Button size="xs" variant="default" onClick={() => setActiveTab("simulate")}>
-                        Simulate interventions
+                        {isAr ? "جرّب سيناريو" : "Simulate interventions"}
                       </Button>
                     )}
                   </Group>
@@ -328,20 +331,20 @@ export default function StudentDetailPage() {
             {/* 7 Mantine Tabs */}
             <Tabs value={activeTab} onChange={setActiveTab}>
               <Tabs.List mb="md">
-                <Tabs.Tab value="summary">Summary</Tabs.Tab>
-                <Tabs.Tab value="academic">Academic timeline</Tabs.Tab>
-                <Tabs.Tab value="financial">Financial status</Tabs.Tab>
-                <Tabs.Tab value="history">Risk history</Tabs.Tab>
-                <Tabs.Tab value="compare">Model comparison</Tabs.Tab>
-                <Tabs.Tab value="case">Notes & case</Tabs.Tab>
-                <Tabs.Tab value="simulate">Simulate</Tabs.Tab>
+                <Tabs.Tab value="summary">{isAr ? "الملخص" : "Summary"}</Tabs.Tab>
+                <Tabs.Tab value="academic">{isAr ? "المسار الأكاديمي" : "Academic timeline"}</Tabs.Tab>
+                <Tabs.Tab value="financial">{isAr ? "الوضع المالي" : "Financial status"}</Tabs.Tab>
+                <Tabs.Tab value="history">{isAr ? "سجل الخطر" : "Risk history"}</Tabs.Tab>
+                <Tabs.Tab value="compare">{isAr ? "مقارنة النماذج" : "Model comparison"}</Tabs.Tab>
+                <Tabs.Tab value="case">{isAr ? "الملاحظات وحالة المتابعة" : "Notes & case"}</Tabs.Tab>
+                <Tabs.Tab value="simulate">{isAr ? "جرّب سيناريو" : "Simulate"}</Tabs.Tab>
               </Tabs.List>
 
               <Tabs.Panel value="summary">
                 <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
                   <Card>
                     <Title order={2} mb="sm">
-                      Risk drivers & interventions
+                      {isAr ? "عوامل احتمال ترك الدراسة والتدخلات" : "Risk drivers & interventions"}
                     </Title>
                     <Stack gap="xs">
                       {latest?.reasons?.length ? (

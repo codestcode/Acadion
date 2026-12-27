@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
@@ -37,22 +38,31 @@ import {
   IconCircleCheck,
   IconDeviceFloppy,
   IconGitCompare,
+  IconInfoCircle,
   IconRotate,
   IconAdjustmentsHorizontal,
 } from "@tabler/icons-react";
 import { apiRequest, ApiError } from "@/lib/api";
 import {
   APPLICATION_MODE_LABELS,
+  APPLICATION_MODE_LABELS_AR,
   COURSE_LABELS,
+  COURSE_LABELS_AR,
+  getModelDisplayName,
   getPredictEndpoint,
   isConfirmedModel,
   MARITAL_STATUS_LABELS,
+  MARITAL_STATUS_LABELS_AR,
   MODEL_DISPLAY_NAMES,
-  MODEL_SHORT_DESC,
   NATIONALITY_LABELS,
+  NATIONALITY_LABELS_AR,
   PARENT_OCCUPATION_LABELS,
+  PARENT_OCCUPATION_LABELS_AR,
   PARENT_QUALIFICATION_LABELS,
+  PARENT_QUALIFICATION_LABELS_AR,
   PREVIOUS_QUALIFICATION_LABELS,
+  PREVIOUS_QUALIFICATION_LABELS_AR,
+  translateReason,
 } from "@/lib/labels";
 import { computePassRate, formatPct } from "@/lib/risk";
 import {
@@ -61,7 +71,7 @@ import {
   studentFeaturesSchema,
 } from "@/lib/student-schema";
 import { AppShell } from "@/components/layout/app-shell";
-import { useAuth, useUiPrefs } from "@/components/providers";
+import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
 import { PageHeader } from "@/components/acadion/page-header";
 import { RiskBadge } from "@/components/acadion/risk-badge";
 import { RiskGauge } from "@/components/acadion/risk-gauge";
@@ -84,12 +94,19 @@ function toSelectData(map: Record<number, string>): Array<{ value: string; label
 }
 
 const COURSE_OPTIONS = toSelectData(COURSE_LABELS);
+const COURSE_OPTIONS_AR = toSelectData(COURSE_LABELS_AR);
 const MARITAL_OPTIONS = toSelectData(MARITAL_STATUS_LABELS);
+const MARITAL_OPTIONS_AR = toSelectData(MARITAL_STATUS_LABELS_AR);
 const NATIONALITY_OPTIONS = toSelectData(NATIONALITY_LABELS);
+const NATIONALITY_OPTIONS_AR = toSelectData(NATIONALITY_LABELS_AR);
 const APP_MODE_OPTIONS = toSelectData(APPLICATION_MODE_LABELS);
+const APP_MODE_OPTIONS_AR = toSelectData(APPLICATION_MODE_LABELS_AR);
 const PREV_QUAL_OPTIONS = toSelectData(PREVIOUS_QUALIFICATION_LABELS);
+const PREV_QUAL_OPTIONS_AR = toSelectData(PREVIOUS_QUALIFICATION_LABELS_AR);
 const PARENT_QUAL_OPTIONS = toSelectData(PARENT_QUALIFICATION_LABELS);
+const PARENT_QUAL_OPTIONS_AR = toSelectData(PARENT_QUALIFICATION_LABELS_AR);
 const PARENT_OCC_OPTIONS = toSelectData(PARENT_OCCUPATION_LABELS);
+const PARENT_OCC_OPTIONS_AR = toSelectData(PARENT_OCCUPATION_LABELS_AR);
 
 const EXAMPLE_PRESETS: Record<"low" | "medium" | "high", StudentFeatures> = {
   low: {
@@ -159,6 +176,8 @@ const SECTION_ANCHORS = [
 export default function PredictStudentPage() {
   const { user } = useAuth();
   const { activeModel, setActiveModel, demoMode } = useUiPrefs();
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
 
   const predictionMode: PredictionMode = isConfirmedModel(activeModel)
     ? "confirmed_outcomes"
@@ -174,7 +193,13 @@ export default function PredictStudentPage() {
     }
   };
 
+  const [formMode, setFormMode] = React.useState<"quick" | "full">("quick");
+  const [quickOutcomeScope, setQuickOutcomeScope] = React.useState<PredictionMode>("confirmed_outcomes");
   const [includeShap, setIncludeShap] = React.useState(true);
+  const isAdmin = user?.role === "admin";
+
+  const resolveQuickModel = (): ServableModelKey =>
+    quickOutcomeScope === "confirmed_outcomes" ? "quick_confirmed_lightgbm" : "quick_lightgbm";
   const [prediction, setPrediction] = React.useState<EnrichedPrediction | null>(null);
   const [comparison, setComparison] = React.useState<CompareModelsResponse | null>(null);
   const [predicting, setPredicting] = React.useState(false);
@@ -265,9 +290,10 @@ export default function PredictStudentPage() {
     setPredicting(true);
     setComparison(null);
     try {
-      const explainParam = includeShap && activeModel === "lightgbm" ? "true" : "false";
+      const targetModel: ServableModelKey = formMode === "quick" ? resolveQuickModel() : activeModel;
+      const explainParam = includeShap && targetModel === "lightgbm" ? "true" : "false";
       const res = await apiRequest<EnrichedPrediction>(
-        `${getPredictEndpoint(activeModel)}?explain=${explainParam}`,
+        `${getPredictEndpoint(targetModel)}?explain=${explainParam}`,
         { method: "POST", body: values }
       );
       setPrediction(res);
@@ -275,8 +301,8 @@ export default function PredictStudentPage() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       notifications.show({
-        title: "Prediction failed",
-        message: err instanceof ApiError ? err.message : "Could not run inference.",
+        title: isAr ? "تعذّر إجراء التقييم" : "Prediction failed",
+        message: err instanceof ApiError ? err.message : isAr ? "حدث خطأ أثناء التقييم." : "Could not run inference.",
         color: "red",
       });
     } finally {
@@ -311,9 +337,10 @@ export default function PredictStudentPage() {
     if (!targetStudentId) return;
     setSaving(true);
     try {
-      const explainParam = includeShap && activeModel === "lightgbm" ? "true" : "false";
+      const targetModel: ServableModelKey = formMode === "quick" ? resolveQuickModel() : activeModel;
+      const explainParam = includeShap && targetModel === "lightgbm" ? "true" : "false";
       const res = await apiRequest<EnrichedPrediction>(
-        `${getPredictEndpoint(activeModel)}?save=true&student_id=${encodeURIComponent(targetStudentId)}&explain=${explainParam}`,
+        `${getPredictEndpoint(targetModel)}?save=true&student_id=${encodeURIComponent(targetStudentId)}&explain=${explainParam}`,
         { method: "POST", body: form.getValues() }
       );
       setPrediction(res);
@@ -388,20 +415,30 @@ export default function PredictStudentPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Predict Student"
-        description="Score an individual first-year student, inspect key risk drivers, compare all four models, and simulate interventions."
+        title={isAr ? "تقييم طالب" : "Predict Student"}
+        description={
+          isAr
+            ? "قيّم احتمال ترك الدراسة لطالب واحد، استعرض أبرز العوامل، وجرّب سيناريوهات الدعم."
+            : "Score an individual first-year student, inspect key risk drivers, compare all four models, and simulate interventions."
+        }
         action={
           <Menu position="bottom-end" width={220}>
             <Menu.Target>
               <Button variant="default" rightSection={<IconChevronDown size={14} />}>
-                Load example student
+                {isAr ? "تحميل مثال طالب" : "Load example student"}
               </Button>
             </Menu.Target>
             <Menu.Dropdown>
-              <Menu.Label>Preset profiles</Menu.Label>
-              <Menu.Item onClick={() => loadPreset("high")}>High-risk student</Menu.Item>
-              <Menu.Item onClick={() => loadPreset("medium")}>Medium-risk student</Menu.Item>
-              <Menu.Item onClick={() => loadPreset("low")}>Low-risk student</Menu.Item>
+              <Menu.Label>{isAr ? "ملفات جاهزة" : "Preset profiles"}</Menu.Label>
+              <Menu.Item onClick={() => loadPreset("high")}>
+                {isAr ? "طالب — خطر مرتفع" : "High-risk student"}
+              </Menu.Item>
+              <Menu.Item onClick={() => loadPreset("medium")}>
+                {isAr ? "طالب — خطر متوسط" : "Medium-risk student"}
+              </Menu.Item>
+              <Menu.Item onClick={() => loadPreset("low")}>
+                {isAr ? "طالب — خطر منخفض" : "Low-risk student"}
+              </Menu.Item>
             </Menu.Dropdown>
           </Menu>
         }
@@ -424,70 +461,447 @@ export default function PredictStudentPage() {
         <Grid.Col span={{ base: 12, md: 7, lg: 8 }}>
           <form onSubmit={form.handleSubmit(runPrediction)}>
             <Stack gap="md">
-              {/* Prediction Mode Switcher (All Students vs Confirmed Outcomes) */}
+              {/* Unified Non-Technical Model & Mode Picker */}
               <Card p="md">
-                <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-                  <Box style={{ flex: 1, minWidth: 260 }}>
-                    <Group gap="xs" mb={6}>
-                      <Text fz={12} fw={600} tt="uppercase" c="var(--acadion-text-secondary)">
-                        Prediction Mode
+                <Stack gap="md">
+                  <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                    <Box>
+                      <Text fz={12} fw={700} tt="uppercase" c="var(--acadion-text-secondary)">
+                        {isAr ? "اختر نوع التقييم" : "Choose Prediction Focus"}
                       </Text>
-                      <Badge
-                        size="xs"
-                        variant="light"
-                        color={predictionMode === "confirmed_outcomes" ? "green" : "cobalt"}
-                      >
-                        {predictionMode === "confirmed_outcomes"
-                          ? "93.80% Acc · 0.976 AUC"
-                          : "89.49% Acc · 0.939 AUC"}
-                      </Badge>
-                    </Group>
+                      <Text fz={12.5} c="var(--acadion-text-secondary)">
+                        {isAr
+                          ? "اختر بين أعلى دقة للتخرج أو الفحص الشامل لجميع الطلاب المسجلين."
+                          : "Pick our highest-accuracy graduation forecast or our broad check for every enrolled student."}
+                      </Text>
+                    </Box>
+                    <Button
+                      component={Link}
+                      href="/docs/models"
+                      variant="subtle"
+                      size="compact-xs"
+                      leftSection={<IconInfoCircle size={14} />}
+                    >
+                      {isAr ? "كيف تعمل النماذج؟" : "How models work"}
+                    </Button>
+                  </Group>
+
+                  {/* Two Primary Models Side by Side First: Graduation Forecast (Confirmed Ensemble) + All-Students Early Check (LightGBM) */}
+                  <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                    {(() => {
+                      const isGradSelected =
+                        formMode === "quick"
+                          ? quickOutcomeScope === "confirmed_outcomes"
+                          : predictionMode === "confirmed_outcomes";
+                      const gradKey: ServableModelKey =
+                        formMode === "quick" ? "quick_confirmed_lightgbm" : "confirmed_lightgbm";
+                      const allKey: ServableModelKey =
+                        formMode === "quick" ? "quick_lightgbm" : "lightgbm";
+
+                      return (
+                        <>
+                          <Box
+                            p="sm"
+                            style={{
+                              borderRadius: 12,
+                              border: isGradSelected
+                                ? "1.5px solid var(--acadion-primary)"
+                                : "1px solid var(--acadion-border)",
+                              backgroundColor: isGradSelected
+                                ? "var(--acadion-primary-subtle)"
+                                : "var(--acadion-canvas)",
+                              transition: "border-color 160ms ease, background-color 160ms ease",
+                            }}
+                          >
+                            <UnstyledButton
+                              w="100%"
+                              type="button"
+                              onClick={() => {
+                                setQuickOutcomeScope("confirmed_outcomes");
+                                handleModeChange("confirmed_outcomes");
+                                setActiveModel("confirmed_lightgbm");
+                              }}
+                            >
+                              <Group justify="space-between" align="center" mb={4}>
+                                <Text fz={14} fw={700} c="var(--acadion-text)">
+                                  {getModelDisplayName(gradKey, locale)}
+                                </Text>
+                                <Badge size="xs" variant="light" color="teal">
+                                  {formMode === "quick" ? "92.8%" : "93.7%"}
+                                </Badge>
+                              </Group>
+                              <Text fz={12} c="var(--acadion-text-secondary)" lh={1.45}>
+                                {isAr
+                                  ? "الأعلى دقة — يميّز بين احتمال التخرج واحتمال ترك الدراسة."
+                                  : "Highest accuracy — predicts whether a student will graduate or drop out."}
+                              </Text>
+                            </UnstyledButton>
+                            <Group justify="space-between" align="center" mt={8}>
+                              <Badge size="xs" variant="dot" color="teal">
+                                {isAr ? "مُوصى به" : "Recommended"}
+                              </Badge>
+                              <Button
+                                component={Link}
+                                href={`/docs/models#${gradKey}`}
+                                variant="subtle"
+                                size="compact-xs"
+                                px={4}
+                              >
+                                {isAr ? "شرح النموذج" : "Details"}
+                              </Button>
+                            </Group>
+                          </Box>
+
+                          <Box
+                            p="sm"
+                            style={{
+                              borderRadius: 12,
+                              border: !isGradSelected
+                                ? "1.5px solid var(--acadion-primary)"
+                                : "1px solid var(--acadion-border)",
+                              backgroundColor: !isGradSelected
+                                ? "var(--acadion-primary-subtle)"
+                                : "var(--acadion-canvas)",
+                              transition: "border-color 160ms ease, background-color 160ms ease",
+                            }}
+                          >
+                            <UnstyledButton
+                              w="100%"
+                              type="button"
+                              onClick={() => {
+                                setQuickOutcomeScope("all_students");
+                                handleModeChange("all_students");
+                                setActiveModel("lightgbm");
+                              }}
+                            >
+                              <Group justify="space-between" align="center" mb={4}>
+                                <Text fz={14} fw={700} c="var(--acadion-text)">
+                                  {getModelDisplayName(allKey, locale)}
+                                </Text>
+                                <Badge size="xs" variant="light" color="cobalt">
+                                  {formMode === "quick" ? "88.6%" : "89.5%"}
+                                </Badge>
+                              </Group>
+                              <Text fz={12} c="var(--acadion-text-secondary)" lh={1.45}>
+                                {isAr
+                                  ? "سريع وشامل — يغطي جميع طلاب السنة الأولى المسجلين حالياً."
+                                  : "Fast & broad — covers every enrolled first-year student mid-journey."}
+                              </Text>
+                            </UnstyledButton>
+                            <Group justify="space-between" align="center" mt={8}>
+                              <Badge size="xs" variant="dot" color="blue">
+                                {isAr ? "تغطية كاملة" : "Full cohort"}
+                              </Badge>
+                              <Button
+                                component={Link}
+                                href={`/docs/models#${allKey}`}
+                                variant="subtle"
+                                size="compact-xs"
+                                px={4}
+                              >
+                                {isAr ? "شرح النموذج" : "Details"}
+                              </Button>
+                            </Group>
+                          </Box>
+                        </>
+                      );
+                    })()}
+                  </SimpleGrid>
+
+                  <Divider color="var(--acadion-border)" />
+
+                  {/* Quick (15 fields) vs Full (36 fields) */}
+                  <Box>
+                    <Text fz={11.5} fw={600} c="var(--acadion-text-secondary)" mb={4}>
+                      {isAr ? "عدد الحقول (تُحفظ بياناتك عند التبديل)" : "Form length (keeps typed values)"}
+                    </Text>
                     <SegmentedControl
                       fullWidth
                       size="sm"
-                      value={predictionMode}
-                      onChange={(v) => handleModeChange(v as PredictionMode)}
+                      value={formMode}
+                      onChange={(v) => {
+                        setFormMode(v as "quick" | "full");
+                        setPrediction(null);
+                        setComparison(null);
+                      }}
+                      styles={{
+                        label: {
+                          whiteSpace: "normal",
+                          lineHeight: 1.35,
+                          paddingBlock: 6,
+                        },
+                      }}
                       data={[
                         {
-                          value: "all_students",
-                          label: "All Students (Dropout vs. Not Dropout)",
+                          value: "quick",
+                          label: isAr ? "سريع — ١٥ حقلاً (مُوصى به)" : "Quick — 15 fields (Recommended)",
                         },
                         {
-                          value: "confirmed_outcomes",
-                          label: "Confirmed Outcomes (Dropout vs. Graduate)",
+                          value: "full",
+                          label: isAr ? "كامل — ٣٦ حقلاً" : "Full — 36 fields",
                         },
                       ]}
                     />
                   </Box>
-
-                  <Select
-                    label="Model"
-                    w={240}
-                    allowDeselect={false}
-                    value={activeModel}
-                    onChange={(v) => {
-                      if (v) setActiveModel(v as ServableModelKey);
-                    }}
-                    data={
-                      predictionMode === "confirmed_outcomes"
-                        ? [
-                            { value: "confirmed_ensemble", label: "Confirmed Ensemble (93.8%)" },
-                            { value: "confirmed_lightgbm", label: "Confirmed LightGBM (93.7%)" },
-                          ]
-                        : [
-                            { value: "lightgbm", label: "LightGBM (89.5%)" },
-                            { value: "ensemble", label: "Weighted Ensemble (89.3%)" },
-                            { value: "tabular_resnet", label: "Tabular ResNet (88.8%)" },
-                            { value: "mlp", label: "Regularized MLP (88.6%)" },
-                          ]
-                    }
-                  />
-                </Group>
-                <Text fz={12} c="var(--acadion-text-secondary)" mt={8}>
-                  {MODEL_SHORT_DESC[activeModel]}
-                </Text>
+                </Stack>
               </Card>
 
+              {/* Quick Mode — 15 Highest-Impact Fields */}
+              {formMode === "quick" && (
+                <Card p="lg">
+                  <Stack gap="md">
+                    <Box>
+                      <Title order={2}>
+                        {isAr ? "بيانات التقييم السريع (أهم ١٥ مؤشراً)" : "Quick Assessment (Top 15 Fields)"}
+                      </Title>
+                      <Text fz={13} c="var(--acadion-text-secondary)">
+                        {isAr
+                          ? "أهم المؤشرات الأكاديمية والمالية المختارة عبر SHAP وأهمية التبديل — دقيقة وسريعة للإدخال."
+                          : "The 15 highest-impact academic, program, and financial fields selected via Permutation + SHAP."}
+                      </Text>
+                    </Box>
+
+                    <Text fz={12} fw={700} tt="uppercase" c="var(--acadion-text-secondary)">
+                      {isAr ? "١. التقدم الدراسي (الفصل الأول والثاني)" : "1. Academic Progress (Semesters 1 & 2)"}
+                    </Text>
+                    <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="md">
+                      <Controller
+                        control={form.control}
+                        name="cu_2nd_sem_enrolled"
+                        render={({ field }) => (
+                          <NumberInput
+                            label={isAr ? "المقررات المسجلة (ف٢)" : "2nd sem enrolled"}
+                            description={isAr ? "عدد المقررات المسجلة" : "Units enrolled"}
+                            min={0}
+                            value={field.value}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="cu_2nd_sem_approved"
+                        render={({ field }) => (
+                          <NumberInput
+                            label={isAr ? "المقررات المجتازة (ف٢)" : "2nd sem approved"}
+                            description={isAr ? "أهم مؤشر في النموذج" : "Passed units (top driver)"}
+                            min={0}
+                            value={field.value}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="cu_2nd_sem_grade"
+                        render={({ field }) => (
+                          <NumberInput
+                            label={isAr ? "متوسط درجات (ف٢)" : "2nd sem average grade"}
+                            description={isAr ? "من ٠ إلى ٢٠" : "Scale 0–20"}
+                            min={0}
+                            max={20}
+                            step={0.1}
+                            decimalScale={1}
+                            value={field.value}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="cu_2nd_sem_evaluations"
+                        render={({ field }) => (
+                          <NumberInput
+                            label={isAr ? "الاختبارات المقدّمة (ف٢)" : "2nd sem evaluations"}
+                            description={isAr ? "عدد التقييمات" : "Exams taken"}
+                            min={0}
+                            value={field.value}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="cu_1st_sem_enrolled"
+                        render={({ field }) => (
+                          <NumberInput
+                            label={isAr ? "المقررات المسجلة (ف١)" : "1st sem enrolled"}
+                            description={isAr ? "عدد المقررات" : "Units enrolled"}
+                            min={0}
+                            value={field.value}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="cu_1st_sem_approved"
+                        render={({ field }) => (
+                          <NumberInput
+                            label={isAr ? "المقررات المجتازة (ف١)" : "1st sem approved"}
+                            description={isAr ? "المواد الناجح فيها" : "Passed units"}
+                            min={0}
+                            value={field.value}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="cu_1st_sem_grade"
+                        render={({ field }) => (
+                          <NumberInput
+                            label={isAr ? "متوسط درجات (ف١)" : "1st sem average grade"}
+                            description={isAr ? "من ٠ إلى ٢٠" : "Scale 0–20"}
+                            min={0}
+                            max={20}
+                            step={0.1}
+                            decimalScale={1}
+                            value={field.value}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                    </SimpleGrid>
+
+                    <Divider color="var(--acadion-border)" />
+                    <Text fz={12} fw={700} tt="uppercase" c="var(--acadion-text-secondary)">
+                      {isAr ? "٢. التخصص والقبول والوضع المالي" : "2. Program, Admission & Financial Standing"}
+                    </Text>
+                    <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="md">
+                      <Controller
+                        control={form.control}
+                        name="course"
+                        render={({ field }) => (
+                          <Select
+                            label={isAr ? "التخصص الدراسي" : "Degree program"}
+                            searchable
+                            allowDeselect={false}
+                            data={isAr ? COURSE_OPTIONS_AR : COURSE_OPTIONS}
+                            value={String(field.value)}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="age_at_enrollment"
+                        render={({ field }) => (
+                          <NumberInput
+                            label={isAr ? "العمر عند الالتحاق" : "Age at enrollment"}
+                            description={isAr ? "بالسنوات (١٥–١٠٠)" : "Years (15–100)"}
+                            min={15}
+                            max={100}
+                            value={field.value}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="admission_grade"
+                        render={({ field }) => (
+                          <NumberInput
+                            label={isAr ? "درجة القبول" : "Admission grade"}
+                            description={isAr ? "من ٠ إلى ٢٠٠" : "Scale 0–200"}
+                            min={0}
+                            max={200}
+                            step={0.5}
+                            decimalScale={1}
+                            value={field.value}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="tuition_fees_up_to_date"
+                        render={({ field }) => (
+                          <Box>
+                            <Text fz={12} fw={600} mb={4}>
+                              {isAr ? "حالة سداد الرسوم" : "Tuition up to date"}
+                            </Text>
+                            <SegmentedControl
+                              fullWidth
+                              value={String(field.value)}
+                              onChange={(v) => field.onChange(Number(v))}
+                              data={[
+                                { label: isAr ? "متأخرة" : "Overdue", value: "0" },
+                                { label: isAr ? "مسدّدة" : "Up to date", value: "1" },
+                              ]}
+                            />
+                          </Box>
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="debtor"
+                        render={({ field }) => (
+                          <Box>
+                            <Text fz={12} fw={600} mb={4}>
+                              {isAr ? "عليه مديونية مالية" : "Debtor status"}
+                            </Text>
+                            <SegmentedControl
+                              fullWidth
+                              value={String(field.value)}
+                              onChange={(v) => field.onChange(Number(v))}
+                              data={[
+                                { label: isAr ? "لا" : "No", value: "0" },
+                                { label: isAr ? "نعم" : "Yes", value: "1" },
+                              ]}
+                            />
+                          </Box>
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="fathers_occupation"
+                        render={({ field }) => (
+                          <Select
+                            label={isAr ? "مهنة الأب" : "Father's occupation"}
+                            searchable
+                            allowDeselect={false}
+                            data={isAr ? PARENT_OCC_OPTIONS_AR : PARENT_OCC_OPTIONS}
+                            value={String(field.value)}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="mothers_occupation"
+                        render={({ field }) => (
+                          <Select
+                            label={isAr ? "مهنة الأم" : "Mother's occupation"}
+                            searchable
+                            allowDeselect={false}
+                            data={isAr ? PARENT_OCC_OPTIONS_AR : PARENT_OCC_OPTIONS}
+                            value={String(field.value)}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                      <Controller
+                        control={form.control}
+                        name="unemployment_rate"
+                        render={({ field }) => (
+                          <NumberInput
+                            label={isAr ? "معدل البطالة (%)" : "Unemployment rate (%)"}
+                            description={isAr ? "السياق الاقتصادي" : "Macroeconomic context"}
+                            step={0.1}
+                            decimalScale={1}
+                            value={field.value}
+                            onChange={(v) => field.onChange(Number(v))}
+                          />
+                        )}
+                      />
+                    </SimpleGrid>
+                  </Stack>
+                </Card>
+              )}
+
+              {formMode === "full" && (
+              <>
               {/* Section Navigator (Full labels, single row at 1440, zero truncation) */}
               <Paper
                 withBorder
@@ -500,6 +914,14 @@ export default function PredictStudentPage() {
                 <Group gap={6} wrap="wrap">
                   {SECTION_ANCHORS.map((sec) => {
                     const status = sectionCompletion[sec.stepIndex];
+                    const arLabel =
+                      sec.stepIndex === 0
+                        ? "البيانات الشخصية والخلفية"
+                        : sec.stepIndex === 1
+                          ? "القبول والوضع المالي"
+                          : sec.stepIndex === 2
+                            ? "أداء الفصل الأول والثاني"
+                            : "السياق الاقتصادي";
                     return (
                       <UnstyledButton
                         key={sec.id}
@@ -526,7 +948,7 @@ export default function PredictStudentPage() {
                           }
                         />
                         <Text fz={12} fw={500} c="var(--acadion-text)">
-                          {sec.label}
+                          {isAr ? arLabel : sec.label}
                         </Text>
                         <Text fz={11} c="var(--acadion-text-secondary)" className="tabular-nums">
                           {status?.completed}/{status?.total}
@@ -541,13 +963,18 @@ export default function PredictStudentPage() {
               <Card id="section-demographics" style={{ scrollMarginTop: 72 }}>
                 <Group justify="space-between" align="flex-start" mb="md">
                   <Box>
-                    <Title order={2}>Demographics & Background</Title>
+                    <Title order={2}>
+                      {isAr ? "البيانات الشخصية والخلفية" : "Demographics & Background"}
+                    </Title>
                     <Text fz={13} c="var(--acadion-text-secondary)">
-                      Student enrollment profile, residency status, and family educational context.
+                      {isAr
+                        ? "ملف تسجيل الطالب، الإقامة، والخلفية التعليمية للأسرة."
+                        : "Student enrollment profile, residency status, and family educational context."}
                     </Text>
                   </Box>
                   <Badge variant="light" color={sectionCompletion[0]?.isComplete ? "green" : "gray"}>
-                    {sectionCompletion[0]?.completed}/{sectionCompletion[0]?.total} complete
+                    {sectionCompletion[0]?.completed}/{sectionCompletion[0]?.total}{" "}
+                    {isAr ? "مكتمل" : "complete"}
                   </Badge>
                 </Group>
 
@@ -557,8 +984,8 @@ export default function PredictStudentPage() {
                     name="age_at_enrollment"
                     render={({ field }) => (
                       <NumberInput
-                        label="Age at enrollment"
-                        description="Years (15–100)"
+                        label={isAr ? "العمر عند الالتحاق" : "Age at enrollment"}
+                        description={isAr ? "بالسنوات (١٥–١٠٠)" : "Years (15–100)"}
                         min={15}
                         max={100}
                         value={field.value}
@@ -574,10 +1001,10 @@ export default function PredictStudentPage() {
                     name="marital_status"
                     render={({ field }) => (
                       <Select
-                        label="Marital status"
+                        label={isAr ? "الحالة الاجتماعية" : "Marital status"}
                         searchable
                         allowDeselect={false}
-                        data={MARITAL_OPTIONS}
+                        data={isAr ? MARITAL_OPTIONS_AR : MARITAL_OPTIONS}
                         value={String(field.value)}
                         onChange={(v) => field.onChange(Number(v))}
                       />
@@ -589,10 +1016,10 @@ export default function PredictStudentPage() {
                     name="nationality"
                     render={({ field }) => (
                       <Select
-                        label="Nationality"
+                        label={isAr ? "الجنسية" : "Nationality"}
                         searchable
                         allowDeselect={false}
-                        data={NATIONALITY_OPTIONS}
+                        data={isAr ? NATIONALITY_OPTIONS_AR : NATIONALITY_OPTIONS}
                         value={String(field.value)}
                         onChange={(v) => field.onChange(Number(v))}
                       />
@@ -605,14 +1032,14 @@ export default function PredictStudentPage() {
                     render={({ field }) => (
                       <Box>
                         <Text fz={12} fw={500} mb={4}>
-                          Gender
+                          {isAr ? "النوع" : "Gender"}
                         </Text>
                         <SegmentedControl
                           value={String(field.value)}
                           onChange={(v) => field.onChange(Number(v))}
                           data={[
-                            { label: "Female", value: "0" },
-                            { label: "Male", value: "1" },
+                            { label: isAr ? "أنثى" : "Female", value: "0" },
+                            { label: isAr ? "ذكر" : "Male", value: "1" },
                           ]}
                         />
                       </Box>
@@ -625,14 +1052,14 @@ export default function PredictStudentPage() {
                     render={({ field }) => (
                       <Box>
                         <Text fz={12} fw={500} mb={4}>
-                          Displaced from home city
+                          {isAr ? "مغترب عن مدينته" : "Displaced from home city"}
                         </Text>
                         <SegmentedControl
                           value={String(field.value)}
                           onChange={(v) => field.onChange(Number(v))}
                           data={[
-                            { label: "No", value: "0" },
-                            { label: "Yes", value: "1" },
+                            { label: isAr ? "لا" : "No", value: "0" },
+                            { label: isAr ? "نعم" : "Yes", value: "1" },
                           ]}
                         />
                       </Box>
@@ -645,14 +1072,14 @@ export default function PredictStudentPage() {
                     render={({ field }) => (
                       <Box>
                         <Text fz={12} fw={500} mb={4}>
-                          Special needs
+                          {isAr ? "احتياجات تعليمية خاصة" : "Special needs"}
                         </Text>
                         <SegmentedControl
                           value={String(field.value)}
                           onChange={(v) => field.onChange(Number(v))}
                           data={[
-                            { label: "No", value: "0" },
-                            { label: "Yes", value: "1" },
+                            { label: isAr ? "لا" : "No", value: "0" },
+                            { label: isAr ? "نعم" : "Yes", value: "1" },
                           ]}
                         />
                       </Box>
@@ -665,14 +1092,14 @@ export default function PredictStudentPage() {
                     render={({ field }) => (
                       <Box>
                         <Text fz={12} fw={500} mb={4}>
-                          International student
+                          {isAr ? "طالب دولي" : "International student"}
                         </Text>
                         <SegmentedControl
                           value={String(field.value)}
                           onChange={(v) => field.onChange(Number(v))}
                           data={[
-                            { label: "No", value: "0" },
-                            { label: "Yes", value: "1" },
+                            { label: isAr ? "لا" : "No", value: "0" },
+                            { label: isAr ? "نعم" : "Yes", value: "1" },
                           ]}
                         />
                       </Box>
@@ -684,10 +1111,10 @@ export default function PredictStudentPage() {
                     name="mothers_qualification"
                     render={({ field }) => (
                       <Select
-                        label="Mother's education"
+                        label={isAr ? "المستوى التعليمي للأم" : "Mother's education"}
                         searchable
                         allowDeselect={false}
-                        data={PARENT_QUAL_OPTIONS}
+                        data={isAr ? PARENT_QUAL_OPTIONS_AR : PARENT_QUAL_OPTIONS}
                         value={String(field.value)}
                         onChange={(v) => field.onChange(Number(v))}
                       />
@@ -699,10 +1126,10 @@ export default function PredictStudentPage() {
                     name="fathers_qualification"
                     render={({ field }) => (
                       <Select
-                        label="Father's education"
+                        label={isAr ? "المستوى التعليمي للأب" : "Father's education"}
                         searchable
                         allowDeselect={false}
-                        data={PARENT_QUAL_OPTIONS}
+                        data={isAr ? PARENT_QUAL_OPTIONS_AR : PARENT_QUAL_OPTIONS}
                         value={String(field.value)}
                         onChange={(v) => field.onChange(Number(v))}
                       />
@@ -714,10 +1141,10 @@ export default function PredictStudentPage() {
                     name="mothers_occupation"
                     render={({ field }) => (
                       <Select
-                        label="Mother's occupation"
+                        label={isAr ? "مهنة الأم" : "Mother's occupation"}
                         searchable
                         allowDeselect={false}
-                        data={PARENT_OCC_OPTIONS}
+                        data={isAr ? PARENT_OCC_OPTIONS_AR : PARENT_OCC_OPTIONS}
                         value={String(field.value)}
                         onChange={(v) => field.onChange(Number(v))}
                       />
@@ -729,10 +1156,10 @@ export default function PredictStudentPage() {
                     name="fathers_occupation"
                     render={({ field }) => (
                       <Select
-                        label="Father's occupation"
+                        label={isAr ? "مهنة الأب" : "Father's occupation"}
                         searchable
                         allowDeselect={false}
-                        data={PARENT_OCC_OPTIONS}
+                        data={isAr ? PARENT_OCC_OPTIONS_AR : PARENT_OCC_OPTIONS}
                         value={String(field.value)}
                         onChange={(v) => field.onChange(Number(v))}
                       />
@@ -745,13 +1172,18 @@ export default function PredictStudentPage() {
               <Card id="section-admissions" style={{ scrollMarginTop: 72 }}>
                 <Group justify="space-between" align="flex-start" mb="md">
                   <Box>
-                    <Title order={2}>Admissions & Finance</Title>
+                    <Title order={2}>
+                      {isAr ? "القبول والوضع المالي" : "Admissions & Finance"}
+                    </Title>
                     <Text fz={13} c="var(--acadion-text-secondary)">
-                      Degree program, entry qualifications, tuition standing, and scholarship support.
+                      {isAr
+                        ? "التخصص الدراسي، مؤهلات القبول، حالة الرسوم الدراسية، والمنحة."
+                        : "Degree program, entry qualifications, tuition standing, and scholarship support."}
                     </Text>
                   </Box>
                   <Badge variant="light" color={sectionCompletion[1]?.isComplete ? "green" : "gray"}>
-                    {sectionCompletion[1]?.completed}/{sectionCompletion[1]?.total} complete
+                    {sectionCompletion[1]?.completed}/{sectionCompletion[1]?.total}{" "}
+                    {isAr ? "مكتمل" : "complete"}
                   </Badge>
                 </Group>
 
@@ -761,10 +1193,10 @@ export default function PredictStudentPage() {
                     name="course"
                     render={({ field }) => (
                       <Select
-                        label="Course / Major"
+                        label={isAr ? "التخصص الدراسي" : "Course / Major"}
                         searchable
                         allowDeselect={false}
-                        data={COURSE_OPTIONS}
+                        data={isAr ? COURSE_OPTIONS_AR : COURSE_OPTIONS}
                         value={String(field.value)}
                         onChange={(v) => field.onChange(Number(v))}
                       />
@@ -776,10 +1208,10 @@ export default function PredictStudentPage() {
                     name="application_mode"
                     render={({ field }) => (
                       <Select
-                        label="Application mode"
+                        label={isAr ? "طريقة التقديم" : "Application mode"}
                         searchable
                         allowDeselect={false}
-                        data={APP_MODE_OPTIONS}
+                        data={isAr ? APP_MODE_OPTIONS_AR : APP_MODE_OPTIONS}
                         value={String(field.value)}
                         onChange={(v) => field.onChange(Number(v))}
                       />
@@ -791,10 +1223,10 @@ export default function PredictStudentPage() {
                     name="previous_qualification"
                     render={({ field }) => (
                       <Select
-                        label="Previous qualification"
+                        label={isAr ? "المؤهل السابق" : "Previous qualification"}
                         searchable
                         allowDeselect={false}
-                        data={PREV_QUAL_OPTIONS}
+                        data={isAr ? PREV_QUAL_OPTIONS_AR : PREV_QUAL_OPTIONS}
                         value={String(field.value)}
                         onChange={(v) => field.onChange(Number(v))}
                       />
@@ -806,8 +1238,8 @@ export default function PredictStudentPage() {
                     name="application_order"
                     render={({ field }) => (
                       <NumberInput
-                        label="Application order"
-                        description="Preference rank (0–9)"
+                        label={isAr ? "ترتيب الرغبة عند التقديم" : "Application order"}
+                        description={isAr ? "ترتيب الرغبة (٠–٩)" : "Preference rank (0–9)"}
                         min={0}
                         max={9}
                         value={field.value}
@@ -823,8 +1255,8 @@ export default function PredictStudentPage() {
                     name="previous_qualification_grade"
                     render={({ field }) => (
                       <NumberInput
-                        label="Previous qualification grade"
-                        description="Scale 0–200"
+                        label={isAr ? "درجة المؤهل السابق" : "Previous qualification grade"}
+                        description={isAr ? "المقياس من ٠ إلى ٢٠٠" : "Scale 0–200"}
                         min={0}
                         max={200}
                         step={0.5}
@@ -842,8 +1274,8 @@ export default function PredictStudentPage() {
                     name="admission_grade"
                     render={({ field }) => (
                       <NumberInput
-                        label="Admission grade"
-                        description="Scale 0–200"
+                        label={isAr ? "درجة القبول الجامعي" : "Admission grade"}
+                        description={isAr ? "المقياس من ٠ إلى ٢٠٠" : "Scale 0–200"}
                         min={0}
                         max={200}
                         step={0.5}
@@ -862,14 +1294,14 @@ export default function PredictStudentPage() {
                     render={({ field }) => (
                       <Box>
                         <Text fz={12} fw={500} mb={4}>
-                          Attendance schedule
+                          {isAr ? "نظام الدوام" : "Attendance schedule"}
                         </Text>
                         <SegmentedControl
                           value={String(field.value)}
                           onChange={(v) => field.onChange(Number(v))}
                           data={[
-                            { label: "Evening", value: "0" },
-                            { label: "Daytime", value: "1" },
+                            { label: isAr ? "مسائي" : "Evening", value: "0" },
+                            { label: isAr ? "صباحي" : "Daytime", value: "1" },
                           ]}
                         />
                       </Box>
@@ -882,14 +1314,14 @@ export default function PredictStudentPage() {
                     render={({ field }) => (
                       <Box>
                         <Text fz={12} fw={500} mb={4}>
-                          Tuition up to date
+                          {isAr ? "حالة سداد الرسوم" : "Tuition up to date"}
                         </Text>
                         <SegmentedControl
                           value={String(field.value)}
                           onChange={(v) => field.onChange(Number(v))}
                           data={[
-                            { label: "Overdue", value: "0" },
-                            { label: "Up to date", value: "1" },
+                            { label: isAr ? "متأخرة" : "Overdue", value: "0" },
+                            { label: isAr ? "مسدّدة" : "Up to date", value: "1" },
                           ]}
                         />
                       </Box>
@@ -902,14 +1334,14 @@ export default function PredictStudentPage() {
                     render={({ field }) => (
                       <Box>
                         <Text fz={12} fw={500} mb={4}>
-                          Debtor status
+                          {isAr ? "عليه مديونية مالية" : "Debtor status"}
                         </Text>
                         <SegmentedControl
                           value={String(field.value)}
                           onChange={(v) => field.onChange(Number(v))}
                           data={[
-                            { label: "No", value: "0" },
-                            { label: "Yes", value: "1" },
+                            { label: isAr ? "لا" : "No", value: "0" },
+                            { label: isAr ? "نعم" : "Yes", value: "1" },
                           ]}
                         />
                       </Box>
@@ -922,14 +1354,14 @@ export default function PredictStudentPage() {
                     render={({ field }) => (
                       <Box>
                         <Text fz={12} fw={500} mb={4}>
-                          Scholarship holder
+                          {isAr ? "حاصل على منحة دراسية" : "Scholarship holder"}
                         </Text>
                         <SegmentedControl
                           value={String(field.value)}
                           onChange={(v) => field.onChange(Number(v))}
                           data={[
-                            { label: "No", value: "0" },
-                            { label: "Yes", value: "1" },
+                            { label: isAr ? "لا" : "No", value: "0" },
+                            { label: isAr ? "نعم" : "Yes", value: "1" },
                           ]}
                         />
                       </Box>
@@ -942,22 +1374,27 @@ export default function PredictStudentPage() {
               <Card id="section-semester" style={{ scrollMarginTop: 72 }}>
                 <Group justify="space-between" align="flex-start" mb="md">
                   <Box>
-                    <Title order={2}>Semester Performance</Title>
+                    <Title order={2}>
+                      {isAr ? "أداء الفصل الأول والثاني" : "Semester Performance"}
+                    </Title>
                     <Text fz={13} c="var(--acadion-text-secondary)">
-                      First- and second-semester curricular units, evaluations, and average grades.
+                      {isAr
+                        ? "المقررات المسجلة والمجتازة والاختبارات ومتوسط الدرجات خلال السنة الأولى."
+                        : "First- and second-semester curricular units, evaluations, and average grades."}
                     </Text>
                   </Box>
                   <Badge variant="light" color={sectionCompletion[2]?.isComplete ? "green" : "gray"}>
-                    {sectionCompletion[2]?.completed}/{sectionCompletion[2]?.total} complete
+                    {sectionCompletion[2]?.completed}/{sectionCompletion[2]?.total}{" "}
+                    {isAr ? "مكتمل" : "complete"}
                   </Badge>
                 </Group>
 
                 <Group justify="space-between" mb="xs">
                   <Text fz={12} fw={600} tt="uppercase" c="var(--acadion-text-secondary)">
-                    1st Semester
+                    {isAr ? "الفصل الدراسي الأول" : "1st Semester"}
                   </Text>
                   <Text fz={12} fw={500} c="var(--acadion-text-secondary)" className="tabular-nums">
-                    Pass rate: {formatPct(sem1Pass, 1)}
+                    {isAr ? "نسبة النجاح:" : "Pass rate:"} {formatPct(sem1Pass, 1)}
                   </Text>
                 </Group>
                 <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md" mb="md">
@@ -966,8 +1403,8 @@ export default function PredictStudentPage() {
                     name="cu_1st_sem_enrolled"
                     render={({ field }) => (
                       <NumberInput
-                        label="1st sem enrolled"
-                        description="Units (0+)"
+                        label={isAr ? "المقررات المسجلة (ف١)" : "1st sem enrolled"}
+                        description={isAr ? "عدد المقررات" : "Units (0+)"}
                         min={0}
                         value={field.value}
                         onChange={(v) => field.onChange(Number(v))}
@@ -981,8 +1418,8 @@ export default function PredictStudentPage() {
                     name="cu_1st_sem_approved"
                     render={({ field }) => (
                       <NumberInput
-                        label="1st sem approved"
-                        description="Passed units (0+)"
+                        label={isAr ? "المقررات المجتازة (ف١)" : "1st sem approved"}
+                        description={isAr ? "المواد الناجح فيها" : "Passed units (0+)"}
                         min={0}
                         value={field.value}
                         onChange={(v) => field.onChange(Number(v))}
@@ -996,8 +1433,8 @@ export default function PredictStudentPage() {
                     name="cu_1st_sem_grade"
                     render={({ field }) => (
                       <NumberInput
-                        label="1st sem average grade"
-                        description="Scale 0–20"
+                        label={isAr ? "متوسط الدرجات (ف١)" : "1st sem average grade"}
+                        description={isAr ? "من ٠ إلى ٢٠" : "Scale 0–20"}
                         min={0}
                         max={20}
                         step={0.1}
@@ -1014,8 +1451,8 @@ export default function PredictStudentPage() {
                     name="cu_1st_sem_evaluations"
                     render={({ field }) => (
                       <NumberInput
-                        label="1st sem evaluations"
-                        description="Exams taken (0+)"
+                        label={isAr ? "التقييمات والاختبارات (ف١)" : "1st sem evaluations"}
+                        description={isAr ? "عدد الاختبارات المقدَّمة" : "Exams taken (0+)"}
                         min={0}
                         value={field.value}
                         onChange={(v) => field.onChange(Number(v))}
@@ -1027,8 +1464,8 @@ export default function PredictStudentPage() {
                     name="cu_1st_sem_credited"
                     render={({ field }) => (
                       <NumberInput
-                        label="1st sem credited"
-                        description="Transfer credits (0+)"
+                        label={isAr ? "مقررات معادلة (ف١)" : "1st sem credited"}
+                        description={isAr ? "ساعات محوّلة" : "Transfer credits (0+)"}
                         min={0}
                         value={field.value}
                         onChange={(v) => field.onChange(Number(v))}
@@ -1040,8 +1477,8 @@ export default function PredictStudentPage() {
                     name="cu_1st_sem_without_evaluations"
                     render={({ field }) => (
                       <NumberInput
-                        label="1st sem without evaluations"
-                        description="Unexamined units (0+)"
+                        label={isAr ? "مقررات بدون تقييم (ف١)" : "1st sem without evaluations"}
+                        description={isAr ? "مواد لم يُمتحن فيها" : "Unexamined units (0+)"}
                         min={0}
                         value={field.value}
                         onChange={(v) => field.onChange(Number(v))}
@@ -1054,10 +1491,10 @@ export default function PredictStudentPage() {
 
                 <Group justify="space-between" mb="xs">
                   <Text fz={12} fw={600} tt="uppercase" c="var(--acadion-text-secondary)">
-                    2nd Semester
+                    {isAr ? "الفصل الدراسي الثاني" : "2nd Semester"}
                   </Text>
                   <Text fz={12} fw={500} c="var(--acadion-text-secondary)" className="tabular-nums">
-                    Pass rate: {formatPct(sem2Pass, 1)}
+                    {isAr ? "نسبة النجاح:" : "Pass rate:"} {formatPct(sem2Pass, 1)}
                   </Text>
                 </Group>
                 <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="md">
@@ -1066,8 +1503,8 @@ export default function PredictStudentPage() {
                     name="cu_2nd_sem_enrolled"
                     render={({ field }) => (
                       <NumberInput
-                        label="2nd sem enrolled"
-                        description="Units (0+)"
+                        label={isAr ? "المقررات المسجلة (ف٢)" : "2nd sem enrolled"}
+                        description={isAr ? "عدد المقررات" : "Units (0+)"}
                         min={0}
                         value={field.value}
                         onChange={(v) => field.onChange(Number(v))}
@@ -1081,8 +1518,8 @@ export default function PredictStudentPage() {
                     name="cu_2nd_sem_approved"
                     render={({ field }) => (
                       <NumberInput
-                        label="2nd sem approved"
-                        description="Passed units (0+)"
+                        label={isAr ? "المقررات المجتازة (ف٢)" : "2nd sem approved"}
+                        description={isAr ? "المواد الناجح فيها" : "Passed units (0+)"}
                         min={0}
                         value={field.value}
                         onChange={(v) => field.onChange(Number(v))}
@@ -1096,8 +1533,8 @@ export default function PredictStudentPage() {
                     name="cu_2nd_sem_grade"
                     render={({ field }) => (
                       <NumberInput
-                        label="2nd sem average grade"
-                        description="Scale 0–20"
+                        label={isAr ? "متوسط الدرجات (ف٢)" : "2nd sem average grade"}
+                        description={isAr ? "من ٠ إلى ٢٠" : "Scale 0–20"}
                         min={0}
                         max={20}
                         step={0.1}
@@ -1114,8 +1551,8 @@ export default function PredictStudentPage() {
                     name="cu_2nd_sem_evaluations"
                     render={({ field }) => (
                       <NumberInput
-                        label="2nd sem evaluations"
-                        description="Exams taken (0+)"
+                        label={isAr ? "التقييمات والاختبارات (ف٢)" : "2nd sem evaluations"}
+                        description={isAr ? "عدد الاختبارات المقدَّمة" : "Exams taken (0+)"}
                         min={0}
                         value={field.value}
                         onChange={(v) => field.onChange(Number(v))}
@@ -1127,8 +1564,8 @@ export default function PredictStudentPage() {
                     name="cu_2nd_sem_credited"
                     render={({ field }) => (
                       <NumberInput
-                        label="2nd sem credited"
-                        description="Transfer credits (0+)"
+                        label={isAr ? "مقررات معادلة (ف٢)" : "2nd sem credited"}
+                        description={isAr ? "ساعات محوّلة" : "Transfer credits (0+)"}
                         min={0}
                         value={field.value}
                         onChange={(v) => field.onChange(Number(v))}
@@ -1140,8 +1577,8 @@ export default function PredictStudentPage() {
                     name="cu_2nd_sem_without_evaluations"
                     render={({ field }) => (
                       <NumberInput
-                        label="2nd sem without evaluations"
-                        description="Unexamined units (0+)"
+                        label={isAr ? "مقررات بدون تقييم (ف٢)" : "2nd sem without evaluations"}
+                        description={isAr ? "مواد لم يُمتحن فيها" : "Unexamined units (0+)"}
                         min={0}
                         value={field.value}
                         onChange={(v) => field.onChange(Number(v))}
@@ -1155,13 +1592,18 @@ export default function PredictStudentPage() {
               <Card id="section-economic" style={{ scrollMarginTop: 72 }}>
                 <Group justify="space-between" align="flex-start" mb="md">
                   <Box>
-                    <Title order={2}>Economic Context</Title>
+                    <Title order={2}>
+                      {isAr ? "السياق الاقتصادي" : "Economic Context"}
+                    </Title>
                     <Text fz={13} c="var(--acadion-text-secondary)">
-                      Macroeconomic indicators at enrollment, prefilled with UCI cohort baselines.
+                      {isAr
+                        ? "المؤشرات الاقتصادية عند الالتحاق، مُعبأة مسبقاً بقيم مرجعية."
+                        : "Macroeconomic indicators at enrollment, prefilled with UCI cohort baselines."}
                     </Text>
                   </Box>
                   <Badge variant="light" color={sectionCompletion[3]?.isComplete ? "green" : "gray"}>
-                    {sectionCompletion[3]?.completed}/{sectionCompletion[3]?.total} complete
+                    {sectionCompletion[3]?.completed}/{sectionCompletion[3]?.total}{" "}
+                    {isAr ? "مكتمل" : "complete"}
                   </Badge>
                 </Group>
 
@@ -1173,13 +1615,13 @@ export default function PredictStudentPage() {
                       <NumberInput
                         label={
                           <Group gap={6} display="inline-flex">
-                            <span>Unemployment rate</span>
+                            <span>{isAr ? "معدل البطالة" : "Unemployment rate"}</span>
                             <Badge size="xs" variant="light" color="gray">
-                              default
+                              {isAr ? "افتراضي" : "default"}
                             </Badge>
                           </Group>
                         }
-                        description="Percentage (%)"
+                        description={isAr ? "النسبة المئوية (%)" : "Percentage (%)"}
                         step={0.1}
                         decimalScale={1}
                         value={field.value}
@@ -1194,13 +1636,13 @@ export default function PredictStudentPage() {
                       <NumberInput
                         label={
                           <Group gap={6} display="inline-flex">
-                            <span>Inflation rate</span>
+                            <span>{isAr ? "معدل التضخم" : "Inflation rate"}</span>
                             <Badge size="xs" variant="light" color="gray">
-                              default
+                              {isAr ? "افتراضي" : "default"}
                             </Badge>
                           </Group>
                         }
-                        description="Percentage (%)"
+                        description={isAr ? "النسبة المئوية (%)" : "Percentage (%)"}
                         step={0.1}
                         decimalScale={1}
                         value={field.value}
@@ -1215,13 +1657,13 @@ export default function PredictStudentPage() {
                       <NumberInput
                         label={
                           <Group gap={6} display="inline-flex">
-                            <span>GDP growth</span>
+                            <span>{isAr ? "نمو الناتج المحلي" : "GDP growth"}</span>
                             <Badge size="xs" variant="light" color="gray">
-                              default
+                              {isAr ? "افتراضي" : "default"}
                             </Badge>
                           </Group>
                         }
-                        description="Annual index"
+                        description={isAr ? "المؤشر السنوي" : "Annual index"}
                         step={0.01}
                         decimalScale={2}
                         value={field.value}
@@ -1231,6 +1673,8 @@ export default function PredictStudentPage() {
                   />
                 </SimpleGrid>
               </Card>
+              </>
+              )}
 
               {/* Sticky Bottom Action Bar inside Form Column */}
               <Paper
@@ -1254,12 +1698,12 @@ export default function PredictStudentPage() {
                       onClick={resetForm}
                       styles={{ root: { color: "var(--acadion-text-secondary)" } }}
                     >
-                      Reset
+                      {isAr ? "إعادة تعيين" : "Reset"}
                     </Button>
                     {activeModel === "lightgbm" && (
                       <Checkbox
                         size="xs"
-                        label="Include SHAP contributions"
+                        label={isAr ? "تضمين مساهمات SHAP" : "Include SHAP contributions"}
                         checked={includeShap}
                         onChange={(e) => setIncludeShap(e.currentTarget.checked)}
                       />
@@ -1267,6 +1711,7 @@ export default function PredictStudentPage() {
                   </Group>
 
                   <Group gap="xs">
+                    {isAdmin && formMode === "full" && (
                     <Tooltip label={formBlockedReason ?? ""} disabled={!formBlockedReason}>
                       <span>
                         <Button
@@ -1277,10 +1722,11 @@ export default function PredictStudentPage() {
                           disabled={Boolean(formBlockedReason)}
                           onClick={runCompare}
                         >
-                          Compare 4 models
+                          {isAr ? "مقارنة ٤ نماذج" : "Compare 4 models"}
                         </Button>
                       </span>
                     </Tooltip>
+                    )}
 
                     <Tooltip label={formBlockedReason ?? ""} disabled={!formBlockedReason}>
                       <span>
@@ -1289,7 +1735,13 @@ export default function PredictStudentPage() {
                           loading={predicting}
                           disabled={Boolean(formBlockedReason)}
                         >
-                          Predict risk
+                          {formMode === "quick"
+                            ? isAr
+                              ? "حساب التقدير السريع"
+                              : "Run Quick estimate"
+                            : isAr
+                              ? "تقدير احتمال ترك الدراسة"
+                              : "Predict risk"}
                         </Button>
                       </span>
                     </Tooltip>
@@ -1329,11 +1781,12 @@ export default function PredictStudentPage() {
                 <Stack gap="md">
                   <Box>
                     <Title order={2} fz={16}>
-                      No prediction yet
+                      {isAr ? "لا يوجد تقييم بعد" : "No prediction yet"}
                     </Title>
                     <Text fz={13} c="var(--acadion-text-secondary)" mt={4}>
-                      Complete the student profile on the left and select Predict risk to compute
-                      dropout probability and advisor actions.
+                      {isAr
+                        ? "أكمل بيانات الطالب واضغط على تقدير احتمال ترك الدراسة لعرض النتيجة والتوصيات."
+                        : "Complete the student profile on the left and select Predict risk to compute dropout probability and advisor actions."}
                     </Text>
                   </Box>
 
@@ -1341,10 +1794,18 @@ export default function PredictStudentPage() {
 
                   <Stack gap="xs">
                     <Text fz={12} fw={600} tt="uppercase" c="var(--acadion-text-secondary)">
-                      Section checklist
+                      {isAr ? "قائمة تحقق الأقسام" : "Section checklist"}
                     </Text>
                     {SECTION_ANCHORS.map((sec) => {
                       const status = sectionCompletion[sec.stepIndex];
+                      const arLabel =
+                        sec.stepIndex === 0
+                          ? "البيانات الشخصية والخلفية"
+                          : sec.stepIndex === 1
+                            ? "القبول والوضع المالي"
+                            : sec.stepIndex === 2
+                              ? "أداء الفصل الأول والثاني"
+                              : "السياق الاقتصادي";
                       return (
                         <Group key={sec.id} justify="space-between">
                           <Group gap={8}>
@@ -1357,7 +1818,7 @@ export default function PredictStudentPage() {
                               }
                             />
                             <Text fz={13} c="var(--acadion-text)">
-                              {sec.label}
+                              {isAr ? arLabel : sec.label}
                             </Text>
                           </Group>
                           <Text fz={12} c="var(--acadion-text-secondary)" className="tabular-nums">
@@ -1381,12 +1842,47 @@ export default function PredictStudentPage() {
                         variant="light"
                         color={prediction.predicted_class === 1 ? "red" : "green"}
                       >
-                        {prediction.predicted_label}
+                        {isAr
+                          ? prediction.predicted_label === "Dropout"
+                            ? "معرّض لترك الدراسة"
+                            : prediction.predicted_label === "Graduate"
+                              ? "مرشّح للتخرج"
+                              : "مستمر في الدراسة"
+                          : prediction.predicted_label}
                       </Badge>
                     </Group>
-                    <Text fz={12} c="var(--acadion-text-secondary)">
-                      {MODEL_DISPLAY_NAMES[prediction.model]}
-                    </Text>
+                    <Group gap="xs">
+                      <Badge
+                        size="sm"
+                        variant="light"
+                        color={
+                          prediction.model === "quick_lightgbm" ||
+                          prediction.model === "quick_confirmed_lightgbm"
+                            ? "teal"
+                            : "cobalt"
+                        }
+                      >
+                        {prediction.model === "quick_lightgbm" ||
+                        prediction.model === "quick_confirmed_lightgbm"
+                          ? isAr
+                            ? "تقدير سريع (١٥ حقلاً)"
+                            : "Quick estimate"
+                          : isAr
+                            ? "تنبؤ كامل (٣٦ حقلاً)"
+                            : "Full prediction"}
+                      </Badge>
+                      {isAdmin && (
+                        <Button
+                          component={Link}
+                          href={`/docs/models#${prediction.model}`}
+                          variant="subtle"
+                          size="compact-xs"
+                          px={4}
+                        >
+                          {getModelDisplayName(prediction.model, locale)}
+                        </Button>
+                      )}
+                    </Group>
                   </Group>
 
                   <Box style={{ display: "flex", justifyContent: "center" }} py={4}>
@@ -1409,15 +1905,21 @@ export default function PredictStudentPage() {
                   >
                     <Box ta="center">
                       <Text fz={11} tt="uppercase" c="var(--acadion-text-secondary)">
-                        Dropout
+                        {isAr ? "احتمال ترك الدراسة" : "Dropout"}
                       </Text>
                       <Text fz={16} fw={600} className="tabular-nums">
                         {formatPct(prediction.dropout_probability, 1)}
                       </Text>
                     </Box>
-                    <Box ta="center" style={{ borderLeft: "1px solid var(--acadion-border)" }}>
+                    <Box ta="center" style={{ borderInlineStart: "1px solid var(--acadion-border)" }}>
                       <Text fz={11} tt="uppercase" c="var(--acadion-text-secondary)">
-                        {isConfirmedModel(prediction.model) ? "Graduate" : "Not Dropout"}
+                        {isConfirmedModel(prediction.model)
+                          ? isAr
+                            ? "التخرج"
+                            : "Graduate"
+                          : isAr
+                            ? "الاستمرار"
+                            : "Not Dropout"}
                       </Text>
                       <Text fz={16} fw={600} className="tabular-nums">
                         {formatPct(prediction.not_dropout_probability, 1)}
@@ -1428,7 +1930,7 @@ export default function PredictStudentPage() {
                   {/* Top 3 Reasons */}
                   <Stack gap={6}>
                     <Text fz={12} fw={600} tt="uppercase" c="var(--acadion-text-secondary)">
-                      Key risk drivers
+                      {isAr ? "أبرز عوامل احتمال ترك الدراسة" : "Key risk drivers"}
                     </Text>
                     {prediction.reasons.slice(0, 3).map((r) => (
                       <Group
@@ -1457,7 +1959,7 @@ export default function PredictStudentPage() {
                           }}
                         />
                         <Text fz={12} lh="18px" c="var(--acadion-text)">
-                          {r.label}
+                          {translateReason(r, locale)}
                         </Text>
                       </Group>
                     ))}
@@ -1514,7 +2016,7 @@ export default function PredictStudentPage() {
                   {prediction.interventions.length > 0 && (
                     <Stack gap={6}>
                       <Text fz={12} fw={600} tt="uppercase" c="var(--acadion-text-secondary)">
-                        Recommended interventions
+                        {isAr ? "التدخلات الموصى بها" : "Recommended interventions"}
                       </Text>
                       {prediction.interventions.map((i) => (
                         <InterventionTag
@@ -1538,7 +2040,7 @@ export default function PredictStudentPage() {
                           leftSection={<IconDeviceFloppy size={14} />}
                           onClick={() => setSaveModalOpen(true)}
                         >
-                          Save prediction
+                          {isAr ? "حفظ التقييم" : "Save prediction"}
                         </Button>
                         <Button
                           variant="default"
@@ -1547,7 +2049,7 @@ export default function PredictStudentPage() {
                           loading={openingCase}
                           onClick={handleOpenCase}
                         >
-                          Open case
+                          {isAr ? "فتح حالة متابعة" : "Open case"}
                         </Button>
                       </Group>
                       <Button
@@ -1557,7 +2059,13 @@ export default function PredictStudentPage() {
                         leftSection={<IconAdjustmentsHorizontal size={14} />}
                         onClick={() => setWhatIfOpen((v) => !v)}
                       >
-                        {whatIfOpen ? "Hide simulator" : "Simulate interventions"}
+                        {whatIfOpen
+                          ? isAr
+                            ? "إخفاء جرّب سيناريو"
+                            : "Hide simulator"
+                          : isAr
+                            ? "جرّب سيناريو"
+                            : "Simulate interventions"}
                       </Button>
                     </>
                   )}
@@ -1571,14 +2079,20 @@ export default function PredictStudentPage() {
                 <Stack gap="sm">
                   <Group justify="space-between">
                     <Text fz={14} fw={600}>
-                      Model agreement
+                      {isAr ? "توافق النماذج" : "Model agreement"}
                     </Text>
                     <Badge
                       size="sm"
                       variant="light"
                       color={comparison.agreement.all_agree ? "green" : "yellow"}
                     >
-                      {comparison.agreement.all_agree ? "All agree" : "Review manually"}
+                      {comparison.agreement.all_agree
+                        ? isAr
+                          ? "جميع النماذج متفقة"
+                          : "All agree"
+                        : isAr
+                          ? "يحتاج مراجعة يدوية"
+                          : "Review manually"}
                     </Badge>
                   </Group>
                   <Text fz={12} c="var(--acadion-text-secondary)">
@@ -1633,32 +2147,33 @@ export default function PredictStudentPage() {
       <Modal
         opened={saveModalOpen}
         onClose={() => setSaveModalOpen(false)}
-        title="Save prediction to student record"
+        title={isAr ? "حفظ التقييم في سجل الطالب" : "Save prediction to student record"}
       >
         <Stack gap="md">
           <Text fz={13} c="var(--acadion-text-secondary)">
-            Select an existing cohort student to append this immutable prediction to their risk
-            history.
+            {isAr
+              ? "اختر طالباً من الدفعة الحالية لإضافة هذا التقييم إلى سجل الخطر الخاص به."
+              : "Select an existing cohort student to append this immutable prediction to their risk history."}
           </Text>
           <Select
-            label="Student record"
-            placeholder="Search by Student ID..."
+            label={isAr ? "سجل الطالب" : "Student record"}
+            placeholder={isAr ? "ابحث برقم الطالب..." : "Search by Student ID..."}
             searchable
             data={studentSelectData}
             value={targetStudentId}
             onChange={setTargetStudentId}
-            nothingFoundMessage="No students available in current cohorts"
+            nothingFoundMessage={isAr ? "لا يوجد طلاب في الدفعات الحالية" : "No students available in current cohorts"}
           />
           <Group justify="flex-end" gap="xs">
             <Button variant="default" onClick={() => setSaveModalOpen(false)}>
-              Cancel
+              {isAr ? "إلغاء" : "Cancel"}
             </Button>
             <Button
               disabled={!targetStudentId}
               loading={saving}
               onClick={handleSavePrediction}
             >
-              Save prediction
+              {isAr ? "حفظ التقييم" : "Save prediction"}
             </Button>
           </Group>
         </Stack>

@@ -1,0 +1,229 @@
+.page { position:relative; background:#060708; color:#f4f4f4; min-height:100vh; overflow-x:clip; }
+.pageAmbient {
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,.022) 1px, transparent 1px),
+    radial-gradient(52% 42% at 86% 24%, rgba(42,154,164,.12) 0%, transparent 70%),
+    radial-gradient(48% 40% at 12% 68%, rgba(232,164,76,.08) 0%, transparent 72%),
+    radial-gradient(42% 36% at 50% 92%, rgba(42,154,164,.09) 0%, transparent 74%);
+  background-size:56px 56px, 56px 56px, 100% 100%, 100% 100%, 100% 100%;
+}
+.mainLayer { position:relative; z-index:1; }
+.page * { box-sizing:border-box; }
+.page h1,.page h2,.page h3 { font-weight:400; letter-spacing:-.035em; margin:0; }
+.page h1 { font-size:clamp(42px,6.2vw,78px); line-height:1.02; max-width:13ch; }
+.page h2 { font-size:clamp(30px,3.8vw,52px); line-height:1.08; max-width:22ch; }
+.page h3 { font-size:22px; }
+.page p { margin:0; color:#9da6a8; line-height:1.58; }
+.page a { color:inherit; text-decoration:none; }
+.page button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+.page :focus-visible { outline:2px solid #e8a44c; outline-offset:3px; }
+.label { text-transform:uppercase; font-size:11px; letter-spacing:.14em; color:#8fbec3; }
+
+/* Floating Glass Pill Navbar */
+.nav { position:fixed; z-index:30; top:14px; left:50%; transform:translateX(-50%); width:min(980px,calc(100% - 24px)); display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 8px 8px 18px; border-radius:99px; background:rgba(10,12,14,.74); backdrop-filter:blur(20px) saturate(1.5); -webkit-backdrop-filter:blur(20px) saturate(1.5); border:1px solid rgba(255,255,255,.12); box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 14px 34px -14px rgba(0,0,0,.75); font-size:13px; }
+.nav nav { display:flex; gap:24px; color:#c8d0d1; }
+.nav nav a:hover { color:#fff; }
+.page .brand { display:inline-flex; align-items:center; gap:9px; font-weight:600; font-size:16px; letter-spacing:.02em; }
+.actions { display:flex; align-items:center; gap:14px; }
+.page .btn,.page .btnLight,.page .btnGhost { display:inline-flex; align-items:center; justify-content:center; padding:12px 24px; border-radius:99px; font-size:14px; font-weight:500; text-align:center; transition:transform .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.page .btn,.page .btnLight { background:#f4f4f4; color:#080808; box-shadow:0 8px 24px -10px rgba(255,255,255,.35); }
+.page .btn:hover,.page .btnLight:hover { transform:translateY(-1px); background:#ffffff; }
+.page .btnLight { padding:9px 18px; font-size:13px; }
+.page .btnGhost { background:rgba(10,14,16,.46); color:#f4f4f4; border:1px solid rgba(255,255,255,.22); backdrop-filter:blur(12px); }
+.page .btnGhost:hover { border-color:rgba(255,255,255,.5); transform:translateY(-1px); }
+
+/* Hero with Grainient background + FULL-SCALE floating laptop mockup above the fold */
+.hero { position:relative; overflow:hidden; padding:118px 12px 24px; background:#060708; }
+.heroBg { position:absolute; inset:0; z-index:0; pointer-events:none; }
+.heroFade { position:absolute; inset:0; background:linear-gradient(180deg, rgba(6,7,8,.22) 0%, rgba(6,7,8,.08) 46%, rgba(6,7,8,.84) 86%, #060708 100%); }
+.heroContent { position:relative; z-index:2; max-width:1680px; margin:0 auto; display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px; }
+.page .hero .label { color:#b9e4e8; }
+.page .hero h1 {
+  font-family:var(--font-landing-display), var(--font-arabic), sans-serif;
+  font-size:clamp(32px,4.4vw,66px);
+  font-weight:600;
+  letter-spacing:-.04em;
+  line-height:1.08;
+  max-width:none;
+  white-space:nowrap;
+  background:linear-gradient(180deg, #ffffff 32%, #d2e4e6 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+  filter:drop-shadow(0 8px 28px rgba(0,0,0,.42));
+}
+@media (max-width:768px) {
+  .page .hero h1 { white-space:normal; font-size:clamp(30px,8vw,44px); }
+}
+.page .hero p { color:rgba(240,246,247,.86); max-width:54ch; font-size:clamp(14.5px,1.35vw,17px); }
+.heroCtas { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin-top:2px; }
+.heroMockup { width:min(1760px, 114vw); margin-top:8px; will-change:transform; }
+.heroImg { display:block; width:100%; height:auto; filter:drop-shadow(0 44px 96px rgba(0,0,0,.9)); }
+
+.wrap { max-width:1200px; margin:0 auto; padding:108px 20px; display:flex; flex-direction:column; gap:40px; scroll-margin-top:68px; }
+.center { align-items:center; text-align:center; display:flex; flex-direction:column; gap:20px; }
+.wrap.center { padding-block:120px; }
+.statement { display:grid; grid-template-columns:1fr 3fr; gap:30px; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); }
+.stats div { border-inline-start:1px solid rgba(255,255,255,.1); padding:8px 20px; display:flex; flex-direction:column; gap:30px; }
+.stats span { font-size:11px; text-transform:uppercase; color:#999; }
+.stats strong { font-weight:300; font-size:clamp(40px,6vw,66px); }
+
+.band { max-width:1200px; margin:0 auto; padding:0 20px; }
+.bandImg { display:block; width:100%; height:auto; border-radius:24px; border:1px solid rgba(255,255,255,.1); box-shadow:0 32px 84px rgba(0,0,0,.8); }
+
+.artWrap { width:min(940px,100%); margin:0 auto; }
+.art { display:block; width:100%; height:auto; border-radius:20px; }
+
+/* Shared Glassy Obsidian Card Surface */
+.card,
+.constCluster,
+.constInspector,
+.q,
+.faqPhoneCard {
+  background:linear-gradient(155deg, rgba(255,255,255,.065) 0%, rgba(16,19,22,.72) 52%, rgba(9,11,13,.88) 100%);
+  backdrop-filter:blur(18px) saturate(1.45);
+  -webkit-backdrop-filter:blur(18px) saturate(1.45);
+  border:1px solid rgba(255,255,255,.1);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 22px 54px -22px rgba(0,0,0,.85);
+}
+
+.split { display:grid; grid-template-columns:1fr 1fr; gap:32px; align-items:stretch; }
+.list { display:flex; flex-direction:column; gap:10px; }
+.page .list button { display:grid; gap:8px; text-align:start; padding:20px; border-radius:14px; border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.02); transition:background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.page .list button[data-on="true"] { background:linear-gradient(145deg, rgba(255,255,255,.08), rgba(16,20,22,.82)); border-color:rgba(255,255,255,.22); box-shadow:inset 0 1px 0 rgba(255,255,255,.16); }
+.list small,.list span { color:#9da6a8; font-size:13px; }
+.list b { font-weight:500; font-size:16px; }
+.glow { border-radius:24px; padding:30px; display:flex; flex-direction:column; justify-content:flex-end; gap:16px; font-size:21px; background:radial-gradient(circle at 78% 10%, rgba(232,164,76,.34) 0%, rgba(42,154,164,.16) 38%, rgba(14,17,19,.86) 74%); backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 28px 64px -22px rgba(0,0,0,.85); }
+.glowImgWrap { width:100%; border-radius:14px; overflow:hidden; margin-bottom:auto; background:#050607; border:1px solid rgba(255,255,255,.08); }
+.glowImg { display:block; width:100%; height:235px; object-fit:cover; }
+.glow b { font-weight:500; }
+.glow ul { margin:0; padding-inline-start:18px; font-size:14.5px; line-height:1.85; color:#d2d8da; }
+
+/* Dark Glass Student Constellation */
+.constHead { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:24px; }
+.constFilters { display:flex; flex-wrap:wrap; gap:8px; }
+.constFilterBtn { display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:99px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04); backdrop-filter:blur(10px); color:#b4bdbd; font-size:12.5px; transition:border-color .16s ease, background-color .16s ease, color .16s ease; }
+.constFilterBtn small { color:#7a8385; font-variant-numeric:tabular-nums; }
+.constFilterBtn[data-on="true"] { background:#f4f4f4; color:#080808; border-color:#f4f4f4; }
+.constFilterBtn[data-on="true"] small { color:#4a4a4a; }
+.constShell { display:grid; grid-template-columns:1.45fr .65fr; gap:14px; align-items:stretch; }
+.constClusters { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+.constCluster { border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:14px; }
+.constClusterHead { display:flex; justify-content:space-between; align-items:center; font-size:13.5px; font-weight:500; color:#e6e6e6; }
+.constClusterHead small { color:#7a8385; font-variant-numeric:tabular-nums; }
+.constDots { display:flex; flex-wrap:wrap; gap:10px; }
+.constDot { width:16px; height:16px; border-radius:50%; padding:0; transition:transform .16s ease, opacity .16s ease, box-shadow .16s ease; }
+.constDot[data-tier="high"] { background:#ef746c; box-shadow:0 0 12px rgba(239,116,108,.4); }
+.constDot[data-tier="medium"] { background:#e8a44c; box-shadow:0 0 12px rgba(232,164,76,.4); }
+.constDot[data-tier="low"] { background:#38a3a8; box-shadow:0 0 12px rgba(56,163,168,.4); }
+.constDot:hover,.constDot[data-selected="true"] { transform:scale(1.4); box-shadow:0 0 0 2px #080808, 0 0 0 4px #f4f4f4; }
+.constDot[data-dim="true"] { opacity:.15; box-shadow:none; }
+.constInspector { border-radius:18px; padding:22px; display:flex; flex-direction:column; justify-content:space-between; gap:16px; }
+.constTier { display:inline-flex; width:fit-content; padding:4px 11px; border-radius:99px; font-size:11.5px; font-weight:600; }
+.constTier[data-tier="high"] { background:rgba(239,116,108,.16); color:#ef746c; }
+.constTier[data-tier="medium"] { background:rgba(232,164,76,.16); color:#e8a44c; }
+.constTier[data-tier="low"] { background:rgba(56,163,168,.18); color:#55c4ca; }
+.constMetric { padding:12px 14px; border-radius:12px; background:rgba(6,8,10,.6); border:1px solid rgba(255,255,255,.08); display:flex; flex-direction:column; gap:4px; }
+.constMetric small { font-size:11.5px; color:#888; }
+.constMetric strong { font-size:24px; font-weight:500; font-variant-numeric:tabular-nums; }
+.constNoteLabel { font-size:11px; text-transform:uppercase; letter-spacing:.1em; color:#55c4ca; }
+
+/* Feature FLOW Cards (Mimicking Orynthiq Screenshot 1) */
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+.card { border-radius:20px; padding:24px; display:flex; flex-direction:column; gap:12px; transition:border-color .18s ease, transform .18s ease; }
+.card:hover { border-color:rgba(255,255,255,.22); transform:translateY(-2px); }
+.flowCard { padding:18px 20px 24px; }
+.flowStage { height:252px; border-radius:14px; background:#040506; border:1px solid rgba(255,255,255,.07); display:flex; align-items:center; justify-content:center; padding:18px; margin-bottom:10px; overflow:hidden; }
+.flowIdx { font-size:11px; letter-spacing:.12em; color:#7e888a; text-transform:uppercase; }
+
+.miniDialog { width:100%; border-radius:14px; padding:14px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); display:flex; flex-direction:column; gap:7px; font-size:11.5px; }
+.miniDialog small { font-size:10.5px; color:#8b9496; }
+.miniMsg,.miniReply { display:flex; align-items:flex-start; gap:8px; padding:9px 10px; border-radius:10px; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.07); color:#e4e9ea; line-height:1.4; }
+.miniAvatar,.miniSpark { width:22px; height:22px; border-radius:50%; background:rgba(255,255,255,.08); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; color:#d0d8da; }
+.miniSpark { background:rgba(42,154,164,.22); color:#55c4ca; }
+.miniInputBar { margin-top:4px; display:flex; align-items:center; justify-content:space-between; padding:6px 8px 6px 11px; border-radius:99px; background:rgba(0,0,0,.45); border:1px solid rgba(255,255,255,.1); color:#7d8688; font-size:10.5px; }
+.miniSend { width:20px; height:20px; border-radius:50%; background:#f4f4f4; color:#080808; display:inline-flex; align-items:center; justify-content:center; }
+
+.miniPipeline { width:100%; display:flex; align-items:center; justify-content:center; gap:0; }
+.miniNode { position:relative; width:90px; padding:14px 8px; border-radius:12px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.11); display:flex; flex-direction:column; align-items:center; gap:5px; text-align:center; color:#e6ecec; }
+.miniNode b { font-size:11.5px; font-weight:500; }
+.miniNode small { font-size:10px; color:#7c8587; }
+.miniPulseDot { position:absolute; top:8px; inset-inline-end:8px; width:7px; height:7px; border-radius:50%; background:#e8a44c; box-shadow:0 0 10px #e8a44c; }
+.miniConnector { width:18px; height:1px; background:rgba(255,255,255,.22); flex-shrink:0; }
+
+.miniReportCard { width:100%; max-width:240px; padding:16px 14px; border-radius:14px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.11); display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; }
+.miniCheckCircle { width:38px; height:38px; border-radius:50%; border:1.5px solid rgba(255,255,255,.35); display:flex; align-items:center; justify-content:center; color:#f4f4f4; }
+.miniReportCard b { font-size:14px; font-weight:500; }
+.miniCheckRow { width:100%; display:flex; align-items:center; justify-content:space-between; padding:6px 10px; border-radius:8px; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.07); font-size:11px; color:#c8d0d1; }
+.miniCheckRow span { display:inline-flex; align-items:center; gap:6px; }
+
+.tall { min-height:320px; justify-content:flex-end; }
+.cardMedia { width:100%; border-radius:12px; overflow:hidden; background:#040506; border:1px solid rgba(255,255,255,.07); margin-bottom:auto; }
+.cardImg { display:block; width:100%; height:178px; object-fit:cover; }
+
+/* Roles Horizontal 3D Showcase Cards (Mimicking Orynthiq Screenshot 4) */
+.roleStack { display:grid; grid-template-columns:1fr; gap:16px; }
+.roleShowcase { display:grid; grid-template-columns:0.95fr 1.25fr; gap:28px; align-items:center; padding:26px; }
+.roleVisual { border-radius:16px; overflow:hidden; background:#040506; border:1px solid rgba(255,255,255,.08); }
+.roleImg { display:block; width:100%; height:260px; object-fit:cover; }
+.roleBody { display:flex; flex-direction:column; gap:12px; }
+.roleBullets { margin:4px 0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(2,1fr); gap:8px 16px; font-size:13.5px; color:#c4cdcf; }
+.roleBullets li { position:relative; padding-inline-start:14px; }
+.roleBullets li::before { content:""; position:absolute; inset-inline-start:0; top:8px; width:5px; height:5px; border-radius:50%; background:#38a3a8; }
+.roleStatusBox { margin-top:6px; padding:14px 16px; border-radius:14px; background:rgba(6,8,10,.62); border:1px solid rgba(255,255,255,.1); display:flex; flex-direction:column; gap:6px; }
+.roleStatusBox small { font-size:10px; letter-spacing:.12em; color:#7e888a; text-transform:uppercase; }
+.roleStatusBox div { display:flex; align-items:center; gap:9px; font-size:13.5px; color:#eef2f2; font-weight:500; }
+.statusDot { width:7px; height:7px; border-radius:50%; background:#e8a44c; box-shadow:0 0 10px #e8a44c; flex-shrink:0; }
+
+/* FAQ 3-Column Layout (Mimicking Orynthiq Screenshot 2) */
+.faq3 { display:grid; grid-template-columns:0.85fr 1.35fr 0.95fr; gap:16px; align-items:start; }
+.faqColLeft { display:flex; flex-direction:column; gap:14px; }
+.faqCatList { display:flex; flex-direction:column; gap:6px; }
+.faqCatBtn { width:100%; text-align:start; padding:11px 16px; border-radius:99px; font-size:13.5px; color:#a8b2b4; transition:background-color .16s ease, color .16s ease; }
+.faqCatBtn[data-on="true"] { background:rgba(255,255,255,.12); color:#ffffff; font-weight:500; }
+.faqColMid { display:flex; flex-direction:column; gap:10px; }
+.q { border-radius:16px; }
+.page .q button { width:100%; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 22px; text-align:start; font-size:15.5px; }
+.page .q p { padding:0 22px 20px; font-size:14px; }
+
+.faqPhoneCard { border-radius:26px; padding:20px; display:flex; flex-direction:column; gap:14px; background:linear-gradient(160deg, rgba(28,36,40,.78) 0%, rgba(10,12,14,.94) 100%); }
+.phoneTop { display:flex; align-items:center; justify-content:space-between; }
+.phoneBrand { display:inline-flex; align-items:center; gap:8px; font-size:13.5px; }
+.phoneBadge { font-size:11px; padding:4px 10px; border-radius:99px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); color:#d0d8da; }
+.phoneHeading { display:flex; flex-direction:column; gap:2px; }
+.phoneHeading b { font-size:18px; font-weight:500; }
+.phoneHeading small { font-size:12px; color:#929c9e; }
+.phoneGlowTile { padding:16px; border-radius:16px; background:radial-gradient(circle at 80% 35%, rgba(232,164,76,.62) 0%, rgba(138,61,18,.52) 44%, rgba(20,24,28,.9) 100%); border:1px solid rgba(232,164,76,.35); display:flex; flex-direction:column; gap:6px; }
+.phoneGlowTile small { font-size:11px; color:rgba(255,244,230,.82); }
+.phoneGlowTile b { font-size:15px; font-weight:500; line-height:1.35; color:#ffffff; }
+.phoneRows { display:flex; flex-direction:column; gap:8px; }
+.phoneRow { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); font-size:12.5px; color:#d4dcde; }
+
+/* Dramatic Giant Footer with Logo + Sculpted Dark Waves (Mimicking Screenshot 3) */
+.footer { position:relative; overflow:hidden; border-top:1px solid rgba(255,255,255,.08); padding:64px 20px 30px; text-align:center; color:#999; font-size:13px; background:#050607; }
+.footerWave { position:absolute; inset:0; z-index:0; pointer-events:none; background:radial-gradient(120% 80% at 50% 100%, rgba(255,255,255,.09) 0%, rgba(42,154,164,.08) 38%, transparent 72%), repeating-radial-gradient(circle at 50% 145%, rgba(255,255,255,.035) 0 2px, transparent 2px 38px); }
+.footerInner { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; gap:26px; }
+.footer nav { display:flex; justify-content:center; flex-wrap:wrap; gap:24px; }
+.giantWrap { display:inline-flex; align-items:center; justify-content:center; gap:clamp(16px,2.8vw,38px); max-width:100%; }
+.giantLogo { width:clamp(54px,12.2vw,170px); height:clamp(54px,12.2vw,170px); object-fit:contain; flex-shrink:0; filter:drop-shadow(0 12px 32px rgba(42,154,164,.35)); }
+.giant { font-size:clamp(52px,14.5vw,200px); font-weight:600; letter-spacing:-.05em; line-height:1; color:#f4f4f4; white-space:nowrap; }
+
+@media (max-width:960px) {
+  .faq3 { grid-template-columns:1fr; }
+  .roleShowcase { grid-template-columns:1fr; }
+  .roleBullets { grid-template-columns:1fr; }
+}
+
+@media (max-width:860px) {
+  .nav nav,.actions a:not(.btnLight) { display:none; }
+  .statement,.split,.grid3,.constShell,.constClusters { grid-template-columns:1fr; }
+  .stats strong { font-size:36px; }
+  .tall { min-height:240px; }
+  .giantWrap svg, .giantWrap img { width:52px; height:52px; }
+}

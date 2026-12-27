@@ -73,7 +73,7 @@ export function AnimatedStatCard({
     <Card
       h="100%"
       p={20}
-      className={isPetrolHero ? "hd-hero-slab" : undefined}
+      className={isPetrolHero ? "hd-hero-slab" : "bui-card-chamfer acadion-kpi-card"}
       style={{
         position: "relative",
         overflow: "hidden",
@@ -87,11 +87,13 @@ export function AnimatedStatCard({
           style={{
             position: "absolute",
             top: 0,
-            insetInlineStart: 0,
-            insetInlineEnd: 0,
-            height: 2,
+            insetInlineStart: 18,
+            width: 56,
+            height: 3,
+            borderRadius: "0 0 6px 6px",
             backgroundColor: topBarColor,
-            opacity: accent === "neutral" ? 0.35 : 0.85,
+            boxShadow: `0 2px 10px ${topBarColor}`,
+            opacity: accent === "neutral" ? 0.55 : 0.95,
           }}
         />
       )}

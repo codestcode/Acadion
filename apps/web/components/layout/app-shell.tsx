@@ -63,9 +63,11 @@ import {
   IconUserCheck,
 } from "@tabler/icons-react";
 import { apiRequest, ApiError } from "@/lib/api";
-import { getCourseLabel, getRoleLabel, MODEL_DISPLAY_NAMES } from "@/lib/labels";
+import { getCourseLabel, getRoleLabel } from "@/lib/labels";
 import { formatPct, maskStudentId } from "@/lib/risk";
 import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
+import { AcadionBrandMark } from "@/components/acadion/brand-mark";
+import { AcadionLogoLoader } from "@/components/acadion/logo-loader";
 import type { TranslationKey } from "@/lib/i18n";
 import type { HealthResponse, PaginatedStudents, ServableModelKey } from "@/types/api";
 
@@ -89,7 +91,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     headingKey: "navMonitor",
     items: [
-      { labelKey: "navOverview", href: "/", icon: IconLayoutDashboard, staffOnly: true },
+      { labelKey: "navOverview", href: "/overview", icon: IconLayoutDashboard, staffOnly: true },
       {
         labelKey: "navOverview",
         customLabel: "My Progress",
@@ -111,7 +113,17 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     headingKey: "navInsight",
-    items: [{ labelKey: "navModels", href: "/models", icon: IconChartBar, adminOnly: true }],
+    items: [
+      { labelKey: "navModels", href: "/models", icon: IconChartBar, adminOnly: true },
+      {
+        labelKey: "navModels",
+        customLabel: "Model Guide",
+        customLabelAr: "دليل النماذج",
+        href: "/docs/models",
+        icon: IconInfoCircle,
+        staffOnly: true,
+      },
+    ],
   },
   {
     headingKey: "navSystem",
@@ -131,54 +143,37 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
-  "/": "navOverview",
+  "/overview": "navOverview",
   "/cohorts": "navCohorts",
   "/batch": "navBatch",
   "/predict": "navPredict",
   "/cases": "navCases",
   "/models": "navModels",
+  "/docs/models": "navModels",
   "/admin": "navAdmin",
   "/about": "navAbout",
 };
 
 const MODEL_SELECT_DATA = [
   {
-    group: "All Students (89.5% Acc)",
+    group: "Recommended",
     items: [
-      { value: "lightgbm", label: MODEL_DISPLAY_NAMES.lightgbm },
-      { value: "ensemble", label: MODEL_DISPLAY_NAMES.ensemble },
-      { value: "mlp", label: MODEL_DISPLAY_NAMES.mlp },
-      { value: "tabular_resnet", label: MODEL_DISPLAY_NAMES.tabular_resnet },
+      { value: "confirmed_lightgbm", label: "Graduation Forecast (93.7%)" },
+      { value: "lightgbm", label: "All-Students Early Check (89.5%)" },
     ],
   },
   {
-    group: "Confirmed Outcomes (93.8% Acc)",
+    group: "More Models",
     items: [
-      { value: "confirmed_ensemble", label: `${MODEL_DISPLAY_NAMES.confirmed_ensemble} (93.8%)` },
-      { value: "confirmed_lightgbm", label: `${MODEL_DISPLAY_NAMES.confirmed_lightgbm} (93.7%)` },
+      { value: "ensemble", label: "Balanced Multi-Model Check (89.3%)" },
+      { value: "tabular_resnet", label: "Deep Pattern Check (88.8%)" },
+      { value: "mlp", label: "Neural Baseline Check (88.6%)" },
     ],
   },
 ];
 
 function AcadionLogoMark() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <rect
-        x="2.5"
-        y="2.5"
-        width="27"
-        height="27"
-        rx="8.5"
-        stroke="var(--hd-a400)"
-        strokeWidth="2.5"
-        fill="var(--hd-a950)"
-      />
-      <path
-        d="M16 8.5L22.5 22.5H19.4L18 19.2H14L12.6 22.5H9.5L16 8.5ZM16 13L14.9 16.4H17.1L16 13Z"
-        fill="#EEF7F7"
-      />
-    </svg>
-  );
+  return <AcadionBrandMark size={30} variant="dark" />;
 }
 
 export function AppShell({
@@ -234,7 +229,7 @@ export function AppShell({
   React.useEffect(() => {
     if (!allowUnauthenticated && !loading && !user) {
       router.replace("/login");
-    } else if (user?.role === "viewer" && pathname === "/") {
+    } else if (user?.role === "viewer" && (pathname === "/" || pathname === "/overview")) {
       router.replace("/student-portal");
     }
   }, [allowUnauthenticated, loading, user, router, pathname]);
@@ -356,7 +351,7 @@ export function AppShell({
     .slice(0, 2)
     .toUpperCase();
 
-  // Never flash the dashboard shell to unauthenticated visitors; redirect straight to /login
+  // Never flash the dashboard shell to unauthenticated visitors; redirect straight to /welcome or /login
   if (!allowUnauthenticated && (loading || !user)) {
     return (
       <Box
@@ -367,9 +362,18 @@ export function AppShell({
           justifyContent: "center",
         }}
       >
-        <Text fz={13} c="var(--acadion-text-secondary)">
-          {loading ? "Loading workspace..." : "Redirecting to sign in..."}
-        </Text>
+        <AcadionLogoLoader
+          size="lg"
+          label={
+            loading
+              ? locale === "ar"
+                ? "جارٍ تحميل مساحة العمل..."
+                : "Loading ACADION..."
+              : locale === "ar"
+                ? "جارٍ التحويل..."
+                : "Redirecting..."
+          }
+        />
       </Box>
     );
   }
@@ -393,7 +397,7 @@ export function AppShell({
       />
 
       <MantineAppShell
-        header={{ height: 58 }}
+        header={{ height: 70 }}
         navbar={{
           width: sidebarCollapsed ? 68 : 248,
           breakpoint: "md",
@@ -402,8 +406,6 @@ export function AppShell({
         padding={0}
         styles={{
           navbar: {
-            backgroundColor: "var(--acadion-sidebar-bg)",
-            borderInlineEnd: "1px solid var(--acadion-sidebar-border)",
             transition: "width 180ms ease",
           },
         }}
@@ -420,26 +422,29 @@ export function AppShell({
                 aria-label="Toggle navigation menu"
               />
 
-              <Breadcrumbs
-                separator="/"
-                styles={{
-                  separator: { color: "var(--acadion-text-secondary)", fontSize: 12 },
-                }}
-              >
-                <Text
-                  component={Link}
-                  href="/"
-                  fz={13}
-                  fw={600}
-                  c="var(--acadion-text-secondary)"
-                  style={{ textDecoration: "none" }}
+              <Group gap={8} wrap="nowrap">
+                <AcadionBrandMark size={24} variant="auto" />
+                <Breadcrumbs
+                  separator="/"
+                  styles={{
+                    separator: { color: "var(--acadion-text-secondary)", fontSize: 12 },
+                  }}
                 >
-                  ACADION
-                </Text>
-                <Text fz={13} fw={700} c="var(--acadion-text)">
-                  {breadcrumbTitle}
-                </Text>
-              </Breadcrumbs>
+                  <Text
+                    component={Link}
+                    href="/overview"
+                    fz={13}
+                    fw={700}
+                    c="var(--acadion-text-secondary)"
+                    style={{ textDecoration: "none", letterSpacing: "0.02em" }}
+                  >
+                    ACADION
+                  </Text>
+                  <Text fz={13.5} fw={700} c="var(--acadion-text)">
+                    {breadcrumbTitle}
+                  </Text>
+                </Breadcrumbs>
+              </Group>
 
               <UnstyledButton
                 onClick={() => spotlight.open()}
@@ -693,7 +698,7 @@ export function AppShell({
             }}
           >
             <Link
-              href="/"
+              href="/overview"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -760,8 +765,8 @@ export function AppShell({
                             ? (item.customLabelAr ?? t(item.labelKey))
                             : (item.customLabel ?? t(item.labelKey));
                         const active =
-                          item.href === "/"
-                            ? pathname === "/"
+                          item.href === "/overview"
+                            ? pathname === "/overview"
                             : pathname.startsWith(item.href);
 
                         const linkNode = (

@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Box, Group, Loader, Skeleton, Stack, Text } from "@mantine/core";
+import { Box, Group, Skeleton, Stack, Text } from "@mantine/core";
 import { IconCheck } from "@tabler/icons-react";
 import { useReducedMotion } from "motion/react";
 import { useI18n } from "@/components/providers";
+import { AcadionLogoLoader } from "@/components/acadion/logo-loader";
 
 interface InferenceThinkingCardProps {
   modelLabel: string;
@@ -77,7 +78,7 @@ export function InferenceThinkingCard({
       <Box className="acadion-composer-orbit" data-active="true">
         <Box className="acadion-composer-orbit-inner" px={12} py={10}>
           <Group gap="xs" wrap="nowrap">
-            <Loader size={14} color="teal" />
+            <AcadionLogoLoader size="xs" />
             <Text fz={12} fw={600} c="var(--acadion-text)">
               {steps[activeStep]}
             </Text>
@@ -92,8 +93,8 @@ export function InferenceThinkingCard({
       <Box className="acadion-composer-orbit-inner" p="lg">
         <Stack gap="md">
           <Group justify="space-between" align="center">
-            <Group gap="xs">
-              <Loader size={16} color="teal" />
+            <Group gap="sm">
+              <AcadionLogoLoader size="sm" />
               <Text fz={13.5} fw={700} c="var(--acadion-text)">
                 {isAr ? "جارٍ تحليل ملف الطالب..." : "Analyzing student profile..."}
               </Text>

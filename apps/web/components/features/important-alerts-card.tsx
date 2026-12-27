@@ -127,7 +127,7 @@ export function ImportantAlertsCard({
       .length;
 
   return (
-    <Card h="100%" p={20} style={{ display: "flex", flexDirection: "column" }}>
+    <Card h="100%" p={20} className="bui-card-rail" style={{ display: "flex", flexDirection: "column" }}>
       <Group justify="space-between" align="flex-start" gap="xs" mb="sm" wrap="wrap">
         <Box>
           <Group gap="xs">

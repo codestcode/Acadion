@@ -38,12 +38,14 @@ import {
 import { apiDownloadFile, apiRequest, ApiError } from "@/lib/api";
 import { EmailFeedbackModal } from "@/components/features/email-feedback-modal";
 import {
-  CASE_STATUS_LABELS,
+  getCaseStatusLabel,
   getCourseLabel,
   getOptionLabel,
+  getRiskLabel,
   MODEL_DISPLAY_NAMES,
   PREVIOUS_QUALIFICATION_LABELS,
-  RISK_LABELS,
+  PREVIOUS_QUALIFICATION_LABELS_AR,
+  translateReason,
 } from "@/lib/labels";
 import { formatPct, maskStudentId } from "@/lib/risk";
 import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
@@ -75,12 +77,27 @@ interface ScenarioOutcome extends ImprovementScenario {
   deltaPoints: number;
 }
 
-function buildPlainVerdict(student: StudentDetail, prob: number, tier: string): string {
+function buildPlainVerdict(student: StudentDetail, prob: number, tier: string, isAr: boolean): string {
   const app2 = student.features.cu_2nd_sem_approved;
   const enr2 = student.features.cu_2nd_sem_enrolled;
   const tuitionOverdue = student.tuition_fees_up_to_date === 0;
   const debtor = student.debtor === 1;
-  const tierLabel = RISK_LABELS[tier as "low" | "medium" | "high"] ?? tier;
+  const tierLabel = getRiskLabel(tier as "low" | "medium" | "high", isAr ? "ar" : "en");
+
+  if (isAr) {
+    const parts: string[] = [];
+    if (enr2 > 0) {
+      parts.push(`اجتاز ${app2} من ${enr2} مقررات في الفصل الثاني (${formatPct(student.sem2_pass_rate, 0)})`);
+    }
+    if (tuitionOverdue) {
+      parts.push("الرسوم الدراسية متأخرة عن السداد");
+    } else if (debtor) {
+      parts.push("توجد مديونية مالية مسجلة");
+    } else if (student.scholarship_holder === 1 && tier === "low") {
+      parts.push("الرسوم منتظمة مع وجود منحة دراسية");
+    }
+    return `${tierLabel} (${formatPct(prob, 1)}): ${parts.join("، و") || "يُرجى مراجعة المؤشرات الأكاديمية والمالية أدناه"}.`;
+  }
 
   const parts: string[] = [];
   if (enr2 > 0) {
@@ -97,7 +114,7 @@ function buildPlainVerdict(student: StudentDetail, prob: number, tier: string): 
   return `${tierLabel} (${formatPct(prob, 1)}): ${parts.join(" and ") || "review full academic and financial indicators below"}.`;
 }
 
-function buildImprovementScenarios(student: StudentDetail): ImprovementScenario[] {
+function buildImprovementScenarios(student: StudentDetail, isAr: boolean): ImprovementScenario[] {
   const f = student.features;
   const maxUnits = Math.max(f.cu_2nd_sem_enrolled, 6);
   const boostedApproved = Math.min(maxUnits, f.cu_2nd_sem_approved + 2);
@@ -108,8 +125,10 @@ function buildImprovementScenarios(student: StudentDetail): ImprovementScenario[
   if (f.tuition_fees_up_to_date === 0 || f.debtor === 1) {
     scenarios.push({
       id: "financial",
-      title: "Resolve tuition arrears & debt plan",
-      description: "Arrange emergency financial aid or an approved institutional payment plan.",
+      title: isAr ? "تسوية الرسوم الدراسية وجدولة المديونية" : "Resolve tuition arrears & debt plan",
+      description: isAr
+        ? "ترتيب دعم مالي طارئ أو خطة سداد معتمدة بالتنسيق مع مكتب الدعم المالي."
+        : "Arrange emergency financial aid or an approved institutional payment plan.",
       overrides: { tuition_fees_up_to_date: 1, debtor: 0 },
     });
   }
@@ -117,8 +136,12 @@ function buildImprovementScenarios(student: StudentDetail): ImprovementScenario[
   if (boostedApproved > f.cu_2nd_sem_approved || boostedGrade > f.cu_2nd_sem_grade) {
     scenarios.push({
       id: "academic",
-      title: `Pass ${boostedApproved} of ${maxUnits} Sem 2 courses (grade ${boostedGrade.toFixed(1)})`,
-      description: "Targeted tutoring, study skills coaching, and exam retake preparation.",
+      title: isAr
+        ? `اجتياز ${boostedApproved} من ${maxUnits} مقررات في الفصل ٢ (معدل ${boostedGrade.toFixed(1)})`
+        : `Pass ${boostedApproved} of ${maxUnits} Sem 2 courses (grade ${boostedGrade.toFixed(1)})`,
+      description: isAr
+        ? "جلسات تقوية مركّزة، مهارات تنظيم الدراسة، واستعداد للاختبارات."
+        : "Targeted tutoring, study skills coaching, and exam retake preparation.",
       overrides: {
         cu_2nd_sem_approved: boostedApproved,
         cu_2nd_sem_grade: boostedGrade,
@@ -128,8 +151,12 @@ function buildImprovementScenarios(student: StudentDetail): ImprovementScenario[
 
   scenarios.push({
     id: "grade_eval_boost",
-    title: `Complete all evaluations & raise Sem 2 average to 14.0/20`,
-    description: "Structured weekly study lab, formative assessment check-ins, and faculty office hours.",
+    title: isAr
+      ? "استكمال جميع التقييمات ورفع متوسط الفصل ٢ إلى 14.0/20"
+      : `Complete all evaluations & raise Sem 2 average to 14.0/20`,
+    description: isAr
+      ? "متابعة أسبوعية منظّمة، اختبارات تجريبية، وحضور الساعات المكتبية."
+      : "Structured weekly study lab, formative assessment check-ins, and faculty office hours.",
     overrides: {
       cu_2nd_sem_evaluations: Math.max(f.cu_2nd_sem_evaluations, maxUnits),
       cu_2nd_sem_approved: Math.min(maxUnits, Math.max(f.cu_2nd_sem_approved + 1, Math.ceil(maxUnits * 0.7))),
@@ -139,8 +166,10 @@ function buildImprovementScenarios(student: StudentDetail): ImprovementScenario[
 
   scenarios.push({
     id: "combined",
-    title: "Combined academic + financial support plan",
-    description: "Coordinated advisor check-ins, course tutoring, and up-to-date tuition standing.",
+    title: isAr ? "خطة دعم أكاديمي ومالي متكاملة" : "Combined academic + financial support plan",
+    description: isAr
+      ? "متابعة دورية مع المرشد الأكاديمي، دعم دراسي، وانتظام سداد الرسوم."
+      : "Coordinated advisor check-ins, course tutoring, and up-to-date tuition standing.",
     overrides: {
       cu_2nd_sem_approved: Math.min(maxUnits, Math.max(boostedApproved, Math.ceil(maxUnits * 0.8))),
       cu_2nd_sem_grade: Math.min(20, Math.max(13.5, boostedGrade)),
@@ -152,15 +181,21 @@ function buildImprovementScenarios(student: StudentDetail): ImprovementScenario[
   return scenarios.slice(0, 4);
 }
 
-function suggestedActionMeta(category: string): { owner: string; timeframe: string } {
+function suggestedActionMeta(category: string, isAr: boolean): { owner: string; timeframe: string } {
   const lower = category.toLowerCase();
   if (lower.includes("urgent")) {
-    return { owner: "Primary Academic Advisor", timeframe: "Within 48 hours" };
+    return isAr
+      ? { owner: "المرشد الأكاديمي المباشر", timeframe: "خلال ٤٨ ساعة" }
+      : { owner: "Primary Academic Advisor", timeframe: "Within 48 hours" };
   }
   if (lower.includes("financial")) {
-    return { owner: "Financial Aid & Bursar Office", timeframe: "Within 5 business days" };
+    return isAr
+      ? { owner: "مكتب الدعم المالي والمنح", timeframe: "خلال ٥ أيام عمل" }
+      : { owner: "Financial Aid & Bursar Office", timeframe: "Within 5 business days" };
   }
-  return { owner: "Academic Success & Tutoring Center", timeframe: "Within 7 days" };
+  return isAr
+    ? { owner: "مركز الدعم والتقوية الأكاديمية", timeframe: "خلال ٧ أيام" }
+    : { owner: "Academic Success & Tutoring Center", timeframe: "Within 7 days" };
 }
 
 interface StudentReportViewProps {
@@ -172,6 +207,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
   const { user } = useAuth();
   const { maskIds, activeModel } = useUiPrefs();
   const { t, locale } = useI18n();
+  const isAr = locale === "ar";
   const queryClient = useQueryClient();
   const canWrite = user?.role === "admin" || user?.role === "advisor";
 
@@ -226,9 +262,9 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
   });
 
   const scenariosQuery = useQuery<ScenarioOutcome[]>({
-    queryKey: ["report-whatif", studentId, activeModel],
+    queryKey: ["report-whatif", studentId, activeModel, locale],
     queryFn: async () => {
-      const specs = buildImprovementScenarios(student!);
+      const specs = buildImprovementScenarios(student!, isAr);
       const results = await Promise.all(
         specs.map(async (spec) => {
           const res = await apiRequest<WhatIfResponse>("/api/v1/predict/whatif", {
@@ -303,7 +339,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
       : null;
 
   const displayId = maskStudentId(student.external_student_id, maskIds);
-  const verdict = buildPlainVerdict(student, prob, riskLevel);
+  const verdict = buildPlainVerdict(student, prob, riskLevel, isAr);
   const shapBars = shapQuery.data?.feature_contributions ?? latest?.feature_contributions ?? null;
   const reasons = latest?.reasons ?? shapQuery.data?.reasons ?? [];
   const interventions = latest?.interventions ?? shapQuery.data?.interventions ?? [];
@@ -407,32 +443,36 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
     }
   };
 
+  const sem1Series = isAr ? "الفصل الأول" : "1st Sem";
+  const sem2Series = isAr ? "الفصل الثاني" : "2nd Sem";
+  const riskSeries = isAr ? "نسبة الخطر %" : "Risk %";
+
   const semChartData = [
     {
-      metric: "Enrolled",
-      "1st Sem": student.features.cu_1st_sem_enrolled,
-      "2nd Sem": student.features.cu_2nd_sem_enrolled,
+      metric: isAr ? "مسجّلة" : "Enrolled",
+      [sem1Series]: student.features.cu_1st_sem_enrolled,
+      [sem2Series]: student.features.cu_2nd_sem_enrolled,
     },
     {
-      metric: "Evaluated",
-      "1st Sem": student.features.cu_1st_sem_evaluations,
-      "2nd Sem": student.features.cu_2nd_sem_evaluations,
+      metric: isAr ? "مقيّمة" : "Evaluated",
+      [sem1Series]: student.features.cu_1st_sem_evaluations,
+      [sem2Series]: student.features.cu_2nd_sem_evaluations,
     },
     {
-      metric: "Approved",
-      "1st Sem": student.features.cu_1st_sem_approved,
-      "2nd Sem": student.features.cu_2nd_sem_approved,
+      metric: isAr ? "مجتازة" : "Approved",
+      [sem1Series]: student.features.cu_1st_sem_approved,
+      [sem2Series]: student.features.cu_2nd_sem_approved,
     },
     {
-      metric: "Avg Grade",
-      "1st Sem": Number(student.features.cu_1st_sem_grade.toFixed(1)),
-      "2nd Sem": Number(student.features.cu_2nd_sem_grade.toFixed(1)),
+      metric: isAr ? "المعدل" : "Avg Grade",
+      [sem1Series]: Number(student.features.cu_1st_sem_grade.toFixed(1)),
+      [sem2Series]: Number(student.features.cu_2nd_sem_grade.toFixed(1)),
     },
   ];
 
   const historyChartData = [...history].reverse().map((p, idx) => ({
-    run: `Run ${idx + 1}`,
-    "Risk %": Number((p.dropout_probability * 100).toFixed(1)),
+    run: isAr ? `تقييم ${idx + 1}` : `Run ${idx + 1}`,
+    [riskSeries]: Number((p.dropout_probability * 100).toFixed(1)),
   }));
 
   return (
@@ -453,11 +493,13 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
               {displayId}
             </Title>
             <Text fz={13} c="var(--acadion-text-secondary)" mt={4}>
-              {getCourseLabel(student.course)} · Generated {new Date().toLocaleDateString()} by{" "}
-              {user?.name ?? "Advisor"} · Model:{" "}
-              {MODEL_DISPLAY_NAMES[(latest?.model_name as ServableModelKey) ?? "lightgbm"] ??
-                "LightGBM"}{" "}
-              v{latest?.model_version ?? "1.0.0"}
+              {getCourseLabel(student.course, locale)} ·{" "}
+              {isAr
+                ? `تاريخ التقرير: ${new Date().toLocaleDateString("ar-EG")} · بواسطة ${user?.name ?? "المرشد الأكاديمي"}`
+                : `Generated ${new Date().toLocaleDateString()} by ${user?.name ?? "Advisor"} · Model: ${
+                    MODEL_DISPLAY_NAMES[(latest?.model_name as ServableModelKey) ?? "lightgbm"] ??
+                    "LightGBM"
+                  } v${latest?.model_version ?? "1.0.0"}`}
             </Text>
           </Box>
 
@@ -564,7 +606,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
                     }
                   >
                     {deltaVsPrev > 0 ? "+" : ""}
-                    {deltaVsPrev.toFixed(1)} pts vs previous
+                    {deltaVsPrev.toFixed(1)} {isAr ? "نقطة عن السابق" : "pts vs previous"}
                   </Badge>
                 )}
                 {agreement && (
@@ -573,9 +615,13 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
                     variant="light"
                     color={agreement.all_agree ? "cobalt" : "yellow"}
                   >
-                    {agreement.all_agree
-                      ? `4 of 4 models agree (${agreement.majority_label})`
-                      : `${agreement.dropout_votes} of 4 flag Dropout`}
+                    {isAr
+                      ? agreement.all_agree
+                        ? "اتفاق ٤ من ٤ نماذج"
+                        : `${agreement.dropout_votes} من ٤ نماذج تشير لاحتمال ترك الدراسة`
+                      : agreement.all_agree
+                        ? `4 of 4 models agree (${agreement.majority_label})`
+                        : `${agreement.dropout_votes} of 4 flag Dropout`}
                   </Badge>
                 )}
               </Group>
@@ -585,8 +631,9 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
               </Text>
 
               <Text fz={13} c="var(--acadion-text-secondary)">
-                This briefing summarizes why this student was flagged, how their academic trajectory
-                shifted between semesters, and which concrete interventions lower dropout risk most.
+                {isAr
+                  ? "يلخّص هذا التقرير أسباب التنبيه المبكر، وكيف تغيّر المسار الدراسي بين الفصلين، وأكثر التدخلات العملية التي تساعد الطالب على التحسن."
+                  : "This briefing summarizes why this student was flagged, how their academic trajectory shifted between semesters, and which concrete interventions lower dropout risk most."}
               </Text>
             </Stack>
           </Grid.Col>
@@ -631,7 +678,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
                   }}
                 />
                 <Text fz={13} lh="19px">
-                  {r.label}
+                  {translateReason(r, locale)}
                 </Text>
               </Group>
             ))}
@@ -640,7 +687,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
               <Box mt="xs">
                 <Divider my="xs" color="var(--acadion-border)" />
                 <Text fz={11} fw={600} tt="uppercase" c="var(--acadion-text-secondary)" mb="xs">
-                  Top SHAP feature drivers
+                  {isAr ? "أبرز المؤشرات المؤثرة (SHAP)" : "Top SHAP feature drivers"}
                 </Text>
                 <Stack gap={6}>
                   {shapBars.slice(0, 5).map((c) => {
@@ -723,7 +770,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
                       style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}
                     >
                       {sc.deltaPoints > 0 ? "+" : ""}
-                      {sc.deltaPoints.toFixed(1)} pts
+                      {sc.deltaPoints.toFixed(1)} {isAr ? "نقطة" : "pts"}
                     </Badge>
                   </Group>
                   <Group gap="xs" mt="xs">
@@ -744,10 +791,12 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
       {/* 5. Academic Performance (Grouped Bars + Compact Table) */}
       <Card className="acadion-print-break">
         <Title order={2} mb={4}>
-          Academic performance (Semester 1 vs Semester 2)
+          {isAr ? "الأداء الأكاديمي (الفصل الأول مقابل الثاني)" : "Academic performance (Semester 1 vs Semester 2)"}
         </Title>
         <Text fz={12} c="var(--acadion-text-secondary)" mb="md">
-          Course load, pass rate trajectory, and grade comparison across the first year
+          {isAr
+            ? "مقارنة المقررات ونسبة النجاح ومتوسط الدرجات خلال السنة الأولى"
+            : "Course load, pass rate trajectory, and grade comparison across the first year"}
         </Text>
         <Grid gutter="md" align="center">
           <Grid.Col span={{ base: 12, md: compactDrawer ? 12 : 6 }}>
@@ -757,8 +806,8 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
               dataKey="metric"
               withLegend
               series={[
-                { name: "1st Sem", color: "gray.5" },
-                { name: "2nd Sem", color: "cobalt.4" },
+                { name: sem1Series, color: "gray.5" },
+                { name: sem2Series, color: "cobalt.4" },
               ]}
               barProps={{ radius: [4, 4, 0, 0] }}
             />
@@ -767,34 +816,34 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
             <Table fz={13} verticalSpacing="xs">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Metric</Table.Th>
-                  <Table.Th ta="right">1st Sem</Table.Th>
-                  <Table.Th ta="right">2nd Sem</Table.Th>
+                  <Table.Th>{isAr ? "المؤشر" : "Metric"}</Table.Th>
+                  <Table.Th ta="right">{sem1Series}</Table.Th>
+                  <Table.Th ta="right">{sem2Series}</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 <Table.Tr>
-                  <Table.Td>Units enrolled</Table.Td>
+                  <Table.Td>{isAr ? "المقررات المسجلة" : "Units enrolled"}</Table.Td>
                   <Table.Td ta="right" ff="monospace">{student.features.cu_1st_sem_enrolled}</Table.Td>
                   <Table.Td ta="right" ff="monospace">{student.features.cu_2nd_sem_enrolled}</Table.Td>
                 </Table.Tr>
                 <Table.Tr>
-                  <Table.Td>Units evaluated</Table.Td>
+                  <Table.Td>{isAr ? "المقررات المقيّمة" : "Units evaluated"}</Table.Td>
                   <Table.Td ta="right" ff="monospace">{student.features.cu_1st_sem_evaluations}</Table.Td>
                   <Table.Td ta="right" ff="monospace">{student.features.cu_2nd_sem_evaluations}</Table.Td>
                 </Table.Tr>
                 <Table.Tr>
-                  <Table.Td>Units approved</Table.Td>
+                  <Table.Td>{isAr ? "المقررات المجتازة" : "Units approved"}</Table.Td>
                   <Table.Td ta="right" ff="monospace">{student.features.cu_1st_sem_approved}</Table.Td>
                   <Table.Td ta="right" ff="monospace">{student.features.cu_2nd_sem_approved}</Table.Td>
                 </Table.Tr>
                 <Table.Tr>
-                  <Table.Td>Pass rate</Table.Td>
+                  <Table.Td>{isAr ? "نسبة النجاح" : "Pass rate"}</Table.Td>
                   <Table.Td ta="right" ff="monospace">{formatPct(student.sem1_pass_rate, 1)}</Table.Td>
                   <Table.Td ta="right" ff="monospace" fw={600}>{formatPct(student.sem2_pass_rate, 1)}</Table.Td>
                 </Table.Tr>
                 <Table.Tr>
-                  <Table.Td>Average grade (0–20)</Table.Td>
+                  <Table.Td>{isAr ? "متوسط الدرجات (٠–٢٠)" : "Average grade (0–20)"}</Table.Td>
                   <Table.Td ta="right" ff="monospace">{student.features.cu_1st_sem_grade.toFixed(1)}</Table.Td>
                   <Table.Td ta="right" ff="monospace" fw={600}>{student.features.cu_2nd_sem_grade.toFixed(1)}</Table.Td>
                 </Table.Tr>
@@ -808,7 +857,7 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
       <SimpleGrid cols={{ base: 1, lg: compactDrawer ? 1 : 2 }} spacing="md">
         <Card className="acadion-print-break">
           <Title order={2} mb="sm">
-            Financial & enrollment status
+            {isAr ? "الوضع المالي وبيانات الالتحاق" : "Financial & enrollment status"}
           </Title>
           <Group gap="xs" mb="md" wrap="wrap">
             <Badge
@@ -816,39 +865,64 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
               variant="light"
               color={student.tuition_fees_up_to_date === 1 ? "green" : "red"}
             >
-              Tuition: {student.tuition_fees_up_to_date === 1 ? "Up to date" : "Overdue"}
+              {isAr
+                ? `الرسوم: ${student.tuition_fees_up_to_date === 1 ? "مسدّدة" : "متأخرة"}`
+                : `Tuition: ${student.tuition_fees_up_to_date === 1 ? "Up to date" : "Overdue"}`}
             </Badge>
             <Badge size="md" variant="light" color={student.debtor === 1 ? "yellow" : "gray"}>
-              Debtor: {student.debtor === 1 ? "Yes" : "No"}
+              {isAr
+                ? `مديونية: ${student.debtor === 1 ? "نعم" : "لا"}`
+                : `Debtor: ${student.debtor === 1 ? "Yes" : "No"}`}
             </Badge>
             <Badge
               size="md"
               variant="light"
               color={student.scholarship_holder === 1 ? "green" : "gray"}
             >
-              Scholarship: {student.scholarship_holder === 1 ? "Holder" : "None"}
+              {isAr
+                ? `منحة دراسية: ${student.scholarship_holder === 1 ? "نعم" : "لا"}`
+                : `Scholarship: ${student.scholarship_holder === 1 ? "Holder" : "None"}`}
             </Badge>
           </Group>
 
           <SimpleGrid cols={2} spacing="sm">
             <Box>
-              <Text fz={12} c="var(--acadion-text-secondary)">Age at enrollment</Text>
-              <Text fz={14} fw={600} className="tabular-nums">{student.age_at_enrollment} years</Text>
-            </Box>
-            <Box>
-              <Text fz={12} c="var(--acadion-text-secondary)">Admission grade</Text>
-              <Text fz={14} fw={600} className="tabular-nums">{student.features.admission_grade.toFixed(1)} / 200</Text>
-            </Box>
-            <Box>
-              <Text fz={12} c="var(--acadion-text-secondary)">Previous qualification</Text>
-              <Text fz={13} fw={500}>
-                {getOptionLabel(PREVIOUS_QUALIFICATION_LABELS, student.features.previous_qualification)}
+              <Text fz={12} c="var(--acadion-text-secondary)">
+                {isAr ? "العمر عند الالتحاق" : "Age at enrollment"}
+              </Text>
+              <Text fz={14} fw={600} className="tabular-nums">
+                {student.age_at_enrollment} {isAr ? "سنة" : "years"}
               </Text>
             </Box>
             <Box>
-              <Text fz={12} c="var(--acadion-text-secondary)">Attendance</Text>
+              <Text fz={12} c="var(--acadion-text-secondary)">
+                {isAr ? "درجة القبول" : "Admission grade"}
+              </Text>
+              <Text fz={14} fw={600} className="tabular-nums">{student.features.admission_grade.toFixed(1)} / 200</Text>
+            </Box>
+            <Box>
+              <Text fz={12} c="var(--acadion-text-secondary)">
+                {isAr ? "المؤهل السابق" : "Previous qualification"}
+              </Text>
               <Text fz={13} fw={500}>
-                {student.features.daytime_evening_attendance === 1 ? "Daytime" : "Evening"}
+                {getOptionLabel(
+                  isAr ? PREVIOUS_QUALIFICATION_LABELS_AR : PREVIOUS_QUALIFICATION_LABELS,
+                  student.features.previous_qualification
+                )}
+              </Text>
+            </Box>
+            <Box>
+              <Text fz={12} c="var(--acadion-text-secondary)">
+                {isAr ? "نظام الدوام" : "Attendance"}
+              </Text>
+              <Text fz={13} fw={500}>
+                {isAr
+                  ? student.features.daytime_evening_attendance === 1
+                    ? "صباحي"
+                    : "مسائي"
+                  : student.features.daytime_evening_attendance === 1
+                    ? "Daytime"
+                    : "Evening"}
               </Text>
             </Box>
           </SimpleGrid>
@@ -856,10 +930,14 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
 
         <Card className="acadion-print-break">
           <Title order={2} mb={4}>
-            Risk history ({history.length} saved run{history.length === 1 ? "" : "s"})
+            {isAr
+              ? `سجل تطور الخطورة (${history.length} تقييم)`
+              : `Risk history (${history.length} saved run${history.length === 1 ? "" : "s"})`}
           </Title>
           <Text fz={12} c="var(--acadion-text-secondary)" mb="md">
-            Immutable prediction snapshots over time (High &ge; 70%, Medium 40–69%)
+            {isAr
+              ? "تغيّر احتمال ترك الدراسة عبر الزمن (مرتفع ≥ ٧٠٪، متوسط ٤٠–٦٩٪)"
+              : "Immutable prediction snapshots over time (High ≥ 70%, Medium 40–69%)"}
           </Text>
           {historyChartData.length >= 2 ? (
             <LineChart
@@ -868,16 +946,17 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
               dataKey="run"
               yAxisProps={{ domain: [0, 100] }}
               valueFormatter={(v) => `${v}%`}
-              series={[{ name: "Risk %", color: "cobalt.4" }]}
+              series={[{ name: riskSeries, color: "cobalt.4" }]}
               referenceLines={[
-                { y: 70, label: "High (70%)", color: "red.5" },
-                { y: 40, label: "Medium (40%)", color: "yellow.6" },
+                { y: 70, label: isAr ? "مرتفع (70%)" : "High (70%)", color: "red.5" },
+                { y: 40, label: isAr ? "متوسط (40%)" : "Medium (40%)", color: "yellow.6" },
               ]}
             />
           ) : (
             <Text fz={13} c="var(--acadion-text-secondary)" py="md">
-              1 prediction recorded ({formatPct(prob, 1)}). Re-screening this student later will
-              plot risk trend changes here.
+              {isAr
+                ? `تم تسجيل تقييم واحد (${formatPct(prob, 1)}). عند إعادة التقييم لاحقاً سيظهر منحنى التطور هنا.`
+                : `1 prediction recorded (${formatPct(prob, 1)}). Re-screening this student later will plot risk trend changes here.`}
             </Text>
           )}
         </Card>
@@ -894,12 +973,14 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
 
         {interventions.length === 0 ? (
           <Text fz={13} c="var(--acadion-text-secondary)">
-            No urgent interventions triggered. Maintain regular semester advising check-ins.
+            {isAr
+              ? "لا توجد تدخلات عاجلة حالياً. يُنصح بالاستمرار في المتابعة الفصلية الدورية."
+              : "No urgent interventions triggered. Maintain regular semester advising check-ins."}
           </Text>
         ) : (
           <SimpleGrid cols={{ base: 1, md: compactDrawer ? 1 : 3 }} spacing="sm" mb="md">
             {interventions.map((item) => {
-              const meta = suggestedActionMeta(item.category);
+              const meta = suggestedActionMeta(item.category, isAr);
               return (
                 <Stack key={item.category} gap={6}>
                   <InterventionTag
@@ -908,7 +989,8 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
                     priority={item.priority}
                   />
                   <Text fz={11} c="var(--acadion-text-secondary)">
-                    Owner: <strong>{meta.owner}</strong> · Target: <strong>{meta.timeframe}</strong>
+                    {isAr ? "الجهة المسؤولة:" : "Owner:"} <strong>{meta.owner}</strong> ·{" "}
+                    {isAr ? "الإطار الزمني:" : "Target:"} <strong>{meta.timeframe}</strong>
                   </Text>
                 </Stack>
               );
@@ -922,13 +1004,16 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
             <Group justify="space-between" mb="sm">
               <Group gap="xs">
                 <Text fz={13} fw={600}>
-                  Linked case
+                  {isAr ? "حالة المتابعة المرتبطة" : "Linked case"}
                 </Text>
                 <CaseStatusPill status={caseQuery.data.status} />
               </Group>
               <Text fz={12} c="var(--acadion-text-secondary)">
-                Assignee: {caseQuery.data.assignee_name ?? "Unassigned"}
-                {caseQuery.data.due_date ? ` · Due ${caseQuery.data.due_date}` : ""}
+                {isAr ? "المسؤول:" : "Assignee:"}{" "}
+                {caseQuery.data.assignee_name ?? (isAr ? "غير معيّن" : "Unassigned")}
+                {caseQuery.data.due_date
+                  ? ` · ${isAr ? "الاستحقاق" : "Due"} ${caseQuery.data.due_date}`
+                  : ""}
               </Text>
             </Group>
 
@@ -939,7 +1024,8 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
                     key={n.id}
                     title={
                       <Text fz={12} fw={600}>
-                        {n.author_name ?? "Advisor"} · {new Date(n.created_at).toLocaleDateString()}
+                        {n.author_name ?? (isAr ? "المرشد الأكاديمي" : "Advisor")} ·{" "}
+                        {new Date(n.created_at).toLocaleDateString(isAr ? "ar-EG" : undefined)}
                       </Text>
                     }
                   >
@@ -952,8 +1038,9 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
             )}
             {caseQuery.data.notes.length === 0 && caseQuery.data.events.length > 0 && (
               <Text fz={12} c="var(--acadion-text-secondary)">
-                Latest event: {CASE_STATUS_LABELS[caseQuery.data.status as CaseStatus]} on{" "}
-                {new Date(caseQuery.data.updated_at).toLocaleDateString()}
+                {isAr ? "آخر تحديث:" : "Latest event:"}{" "}
+                {getCaseStatusLabel(caseQuery.data.status as CaseStatus, locale)} —{" "}
+                {new Date(caseQuery.data.updated_at).toLocaleDateString(isAr ? "ar-EG" : undefined)}
               </Text>
             )}
           </>
@@ -962,8 +1049,9 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
 
       {/* 9. Responsible Use Footer */}
       <Text fz={12} c="var(--acadion-text-secondary)" ta="center" py="xs">
-        This report supports advisor judgment and must not be used for automatic penalties or
-        decisions about the student.
+        {isAr
+          ? "يدعم هذا التقرير قرار المرشد الأكاديمي البشري فقط، ولا يجوز استخدامه لفرض عقوبات تلقائية على الطالب."
+          : "This report supports advisor judgment and must not be used for automatic penalties or decisions about the student."}
       </Text>
 
       {emailModalRole && (

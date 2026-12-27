@@ -3,7 +3,8 @@
 import * as React from "react";
 import { Box } from "@mantine/core";
 import { classifyRisk } from "@/lib/risk";
-import { RISK_LABELS } from "@/lib/labels";
+import { getRiskLabel } from "@/lib/labels";
+import { useI18n } from "@/components/providers";
 import type { RiskLevel } from "@/types/api";
 
 interface RiskGaugeProps {
@@ -25,8 +26,10 @@ export function RiskGauge({
   size = "md",
   label = "Dropout probability",
 }: RiskGaugeProps) {
+  const { locale } = useI18n();
   const clamped = Math.max(0, Math.min(1, probability));
   const level = riskLevel ?? classifyRisk(clamped);
+  const riskText = getRiskLabel(level, locale);
   const [animatedValue, setAnimatedValue] = React.useState(0);
 
   React.useEffect(() => {
@@ -47,7 +50,7 @@ export function RiskGauge({
   return (
     <Box
       role="meter"
-      aria-label={`${label}: ${pct}% (${RISK_LABELS[level]})`}
+      aria-label={`${label}: ${pct}% (${riskText})`}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Number(pct)}
@@ -96,7 +99,7 @@ export function RiskGauge({
           fill="var(--acadion-text-secondary)"
           style={{ fontSize: 12, fontWeight: 500 }}
         >
-          {RISK_LABELS[level]}
+          {riskText}
         </text>
         <text
           x={cx - radius}

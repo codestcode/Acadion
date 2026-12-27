@@ -1,5 +1,9 @@
+"use client";
+
 import { Badge, Box, Group, Text } from "@mantine/core";
 import { IconBook2, IconBuildingBank, IconPhoneCall } from "@tabler/icons-react";
+import { translateIntervention } from "@/lib/labels";
+import { useI18n } from "@/components/providers";
 
 interface InterventionTagProps {
   category: string;
@@ -14,6 +18,9 @@ export function InterventionTag({
   priority = "medium",
   compact = false,
 }: InterventionTagProps) {
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
+  const translated = translateIntervention(category, action, locale);
   const lower = category.toLowerCase();
   const isUrgent = lower.includes("urgent");
   const isFinancial = lower.includes("financial");
@@ -54,7 +61,7 @@ export function InterventionTag({
           },
         }}
       >
-        {category}
+        {translated.category}
       </Badge>
     );
   }
@@ -76,7 +83,7 @@ export function InterventionTag({
         <Box style={{ flex: 1, minWidth: 0 }}>
           <Group gap={6} align="center">
             <Text fz={12} fw={600} c={colors.text}>
-              {category}
+              {translated.category}
             </Text>
             {priority === "high" && (
               <Text
@@ -91,13 +98,13 @@ export function InterventionTag({
                   color: colors.text,
                 }}
               >
-                Priority
+                {isAr ? "أولوية" : "Priority"}
               </Text>
             )}
           </Group>
-          {action && (
+          {translated.action && (
             <Text fz={12} lh="16px" c={colors.text} mt={2} style={{ opacity: 0.92 }}>
-              {action}
+              {translated.action}
             </Text>
           )}
         </Box>

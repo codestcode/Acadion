@@ -28,9 +28,12 @@ import { apiRequest } from "@/lib/api";
 import { MODEL_DISPLAY_NAMES } from "@/lib/labels";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/acadion/page-header";
+import { useI18n } from "@/components/providers";
 import type { HealthResponse, ServableModelKey } from "@/types/api";
 
 export default function AboutSystemPage() {
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
   const [lastChecked, setLastChecked] = React.useState("");
 
   const healthQuery = useQuery<HealthResponse>({
@@ -48,8 +51,12 @@ export default function AboutSystemPage() {
   return (
     <AppShell allowUnauthenticated>
       <PageHeader
-        title="About & System"
-        description="Live service health, dataset provenance, responsible use policy, and cohort data retention controls."
+        title={isAr ? "حول النظام" : "About & System"}
+        description={
+          isAr
+            ? "حالة الخادم والنماذج، مصدر البيانات، سياسة الاستخدام المسؤول، وإدارة بيانات الدفعات."
+            : "Live service health, dataset provenance, responsible use policy, and cohort data retention controls."
+        }
         action={
           <Button
             variant="default"
@@ -57,7 +64,7 @@ export default function AboutSystemPage() {
             loading={healthQuery.isFetching}
             onClick={() => healthQuery.refetch()}
           >
-            Check health
+            {isAr ? "فحص الحالة" : "Check health"}
           </Button>
         }
       />
@@ -67,9 +74,17 @@ export default function AboutSystemPage() {
         <Card>
           <Group justify="space-between" align="center" mb="md" wrap="wrap" gap="xs">
             <Box>
-              <Title order={2}>Live Backend & Model Health</Title>
+              <Title order={2}>
+                {isAr ? "حالة الخادم والنماذج المباشرة" : "Live Backend & Model Health"}
+              </Title>
               <Text fz={12} c="var(--acadion-text-secondary)">
-                {lastChecked ? `Last checked at ${lastChecked}` : "Checking /api/v1/health..."}
+                {lastChecked
+                  ? isAr
+                    ? `آخر فحص الساعة ${lastChecked}`
+                    : `Last checked at ${lastChecked}`
+                  : isAr
+                    ? "جاري فحص /api/v1/health..."
+                    : "Checking /api/v1/health..."}
               </Text>
             </Box>
 
@@ -107,7 +122,7 @@ export default function AboutSystemPage() {
                   }}
                 >
                   <Text fz={11} tt="uppercase" c="var(--acadion-text-secondary)">
-                    API Version
+                    {isAr ? "إصدار الواجهة البرمجية" : "API Version"}
                   </Text>
                   <Text ff="monospace" fz={15} fw={600} mt={4}>
                     v{health.version}
@@ -122,7 +137,7 @@ export default function AboutSystemPage() {
                   }}
                 >
                   <Text fz={11} tt="uppercase" c="var(--acadion-text-secondary)">
-                    Database
+                    {isAr ? "قاعدة البيانات" : "Database"}
                   </Text>
                   <Group gap={6} mt={4}>
                     <IconDatabase size={15} color="var(--acadion-primary)" />
@@ -140,7 +155,7 @@ export default function AboutSystemPage() {
                   }}
                 >
                   <Text fz={11} tt="uppercase" c="var(--acadion-text-secondary)">
-                    Uptime
+                    {isAr ? "مدة التشغيل" : "Uptime"}
                   </Text>
                   <Text ff="monospace" fz={15} fw={600} mt={4} className="tabular-nums">
                     {Math.round(health.uptime_seconds)}s
@@ -169,7 +184,7 @@ export default function AboutSystemPage() {
                       fw={600}
                       c={loaded ? "var(--acadion-risk-low-text)" : "var(--acadion-risk-high-text)"}
                     >
-                      {loaded ? "Loaded" : "Unavailable"}
+                      {loaded ? (isAr ? "جاهز" : "Loaded") : isAr ? "غير متاح" : "Unavailable"}
                     </Text>
                   </Group>
                 ))}

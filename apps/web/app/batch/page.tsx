@@ -46,7 +46,7 @@ import { downloadCsvTemplate } from "@/lib/csv";
 import { getCourseLabel, MODEL_DISPLAY_NAMES } from "@/lib/labels";
 import { formatPct, maskStudentId } from "@/lib/risk";
 import { AppShell } from "@/components/layout/app-shell";
-import { useAuth, useUiPrefs } from "@/components/providers";
+import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
 import { PageHeader } from "@/components/acadion/page-header";
 import { RiskBadge } from "@/components/acadion/risk-badge";
 import { CaseStatusPill } from "@/components/acadion/case-status-pill";
@@ -84,6 +84,8 @@ export default function BatchScreeningPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { activeModel, setActiveModel, demoMode, maskIds } = useUiPrefs();
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
   const queryClient = useQueryClient();
   const canWrite = user?.role === "admin" || user?.role === "advisor";
 
@@ -365,14 +367,20 @@ export default function BatchScreeningPage() {
 
   const cohortSelectData = (cohortsQuery.data ?? []).map((c) => ({
     value: c.id,
-    label: `${c.name} (${c.academic_year}) — ${c.student_count} students`,
+    label: isAr
+      ? `${c.name} (${c.academic_year}) — ${c.student_count} طالب`
+      : `${c.name} (${c.academic_year}) — ${c.student_count} students`,
   }));
 
   return (
     <AppShell>
       <PageHeader
-        title="Batch Screening"
-        description="Upload a cohort CSV, validate all 36 features before screening, score students in chunks, and export a prioritized outreach list."
+        title={isAr ? "الفحص الجماعي" : "Batch Screening"}
+        description={
+          isAr
+            ? "ارفع ملف CSV للدفعة، تحقق من الأعمدة الـ ٣٦ قبل الفحص، قيّم الطلاب على دفعات، وصدّر قائمة التواصل."
+            : "Upload a cohort CSV, validate all 36 features before screening, score students in chunks, and export a prioritized outreach list."
+        }
         action={
           <>
             <Button
@@ -380,7 +388,7 @@ export default function BatchScreeningPage() {
               leftSection={<IconDownload size={15} />}
               onClick={downloadCsvTemplate}
             >
-              Download template
+              {isAr ? "تحميل القالب" : "Download template"}
             </Button>
             {canWrite && (
               <Button
@@ -388,7 +396,7 @@ export default function BatchScreeningPage() {
                 leftSection={<IconPlus size={15} />}
                 onClick={() => setShowCreateCohort((v) => !v)}
               >
-                New cohort
+                {isAr ? "دفعة جديدة" : "New cohort"}
               </Button>
             )}
           </>
@@ -399,10 +407,22 @@ export default function BatchScreeningPage() {
         {/* Workflow Stepper */}
         <Card p="md">
           <Stepper active={stepperIndex} size="sm" allowNextStepsSelect={false}>
-            <Stepper.Step label="Upload" description="Select cohort & CSV" />
-            <Stepper.Step label="Validate" description="36-column schema check" />
-            <Stepper.Step label="Screen" description="Chunked ML inference" />
-            <Stepper.Step label="Results" description="Outreach & bulk cases" />
+            <Stepper.Step
+              label={isAr ? "رفع الملف" : "Upload"}
+              description={isAr ? "اختر الدفعة وملف CSV" : "Select cohort & CSV"}
+            />
+            <Stepper.Step
+              label={isAr ? "التحقق" : "Validate"}
+              description={isAr ? "فحص الأعمدة الـ ٣٦" : "36-column schema check"}
+            />
+            <Stepper.Step
+              label={isAr ? "الفحص" : "Screen"}
+              description={isAr ? "حساب احتمال ترك الدراسة" : "Chunked ML inference"}
+            />
+            <Stepper.Step
+              label={isAr ? "النتائج" : "Results"}
+              description={isAr ? "التصدير وحالات المتابعة" : "Outreach & bulk cases"}
+            />
           </Stepper>
         </Card>
 
@@ -412,24 +432,24 @@ export default function BatchScreeningPage() {
             <form onSubmit={handleQuickCreate}>
               <Group align="flex-end" wrap="wrap" gap="md">
                 <TextInput
-                  label="Cohort name"
-                  placeholder="Fall 2026 Engineering"
+                  label={isAr ? "اسم الدفعة" : "Cohort name"}
+                  placeholder={isAr ? "دفعة الهندسة ٢٠٢٦" : "Fall 2026 Engineering"}
                   required
                   style={{ flex: 1, minWidth: 220 }}
                   value={newName}
                   onChange={(e) => setNewName(e.currentTarget.value)}
                 />
                 <TextInput
-                  label="Academic year"
+                  label={isAr ? "العام الدراسي" : "Academic year"}
                   placeholder="2026-2027"
                   required
                   w={160}
                   value={newYear}
                   onChange={(e) => setNewYear(e.currentTarget.value)}
                 />
-                <Button type="submit">Create cohort</Button>
+                <Button type="submit">{isAr ? "إنشاء الدفعة" : "Create cohort"}</Button>
                 <Button variant="subtle" onClick={() => setShowCreateCohort(false)}>
-                  Cancel
+                  {isAr ? "إلغاء" : "Cancel"}
                 </Button>
               </Group>
             </form>
@@ -442,15 +462,17 @@ export default function BatchScreeningPage() {
             <Stack gap="md">
               <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
                 <Box>
-                  <Title order={2}>Upload & Validate CSV</Title>
+                  <Title order={2}>{isAr ? "رفع ملف CSV والتحقق منه" : "Upload & Validate CSV"}</Title>
                   <Text fz={12} c="var(--acadion-text-secondary)">
-                    Accepts snake_case or UCI 697 headers (max 10 MB, 10,000 rows).
+                    {isAr
+                      ? "يقبل أسماء الأعمدة القياسية أو UCI 697 (بحد أقصى 10 ميجابايت و10,000 صف)."
+                      : "Accepts snake_case or UCI 697 headers (max 10 MB, 10,000 rows)."}
                   </Text>
                 </Box>
                 <Select
                   aria-label="Target cohort"
                   w={260}
-                  placeholder="Select cohort"
+                  placeholder={isAr ? "اختر الدفعة" : "Select cohort"}
                   data={cohortSelectData}
                   value={selectedCohortId || null}
                   onChange={(v) => {
@@ -487,10 +509,16 @@ export default function BatchScreeningPage() {
                   <Stack align="center" gap="xs">
                     <IconFileSpreadsheet size={28} stroke={1.6} color="var(--acadion-text-secondary)" />
                     <Text fz={14} fw={500}>
-                      {pendingFile ? pendingFile.name : "Drag and drop a student CSV file here"}
+                      {pendingFile
+                        ? pendingFile.name
+                        : isAr
+                          ? "اسحب وأفلت ملف CSV للطلاب هنا"
+                          : "Drag and drop a student CSV file here"}
                     </Text>
                     <Text fz={12} c="var(--acadion-text-secondary)">
-                      Row-level validation runs before any records are imported.
+                      {isAr
+                        ? "يُجرى التحقق على مستوى كل صف قبل استيراد أي سجل."
+                        : "Row-level validation runs before any records are imported."}
                     </Text>
                     <FileButton onChange={validateFile} accept=".csv,text/csv">
                       {(props) => (
@@ -503,7 +531,7 @@ export default function BatchScreeningPage() {
                           loading={uploading}
                           disabled={!selectedCohortId}
                         >
-                          Choose CSV file
+                          {isAr ? "اختر ملف CSV" : "Choose CSV file"}
                         </Button>
                       )}
                     </FileButton>
@@ -571,14 +599,16 @@ export default function BatchScreeningPage() {
             <Stack justify="space-between" h="100%" gap="md">
               <Stack gap="md">
                 <Box>
-                  <Title order={2}>Run Cohort Screening</Title>
+                  <Title order={2}>{isAr ? "تشغيل فحص الدفعة" : "Run Cohort Screening"}</Title>
                   <Text fz={12} c="var(--acadion-text-secondary)">
-                    Scores active students in background chunks with cooperative cancellation.
+                    {isAr
+                      ? "يقيّم الطلاب النشطين على دفعات في الخلفية مع إمكانية الإلغاء."
+                      : "Scores active students in background chunks with cooperative cancellation."}
                   </Text>
                 </Box>
 
                 <Select
-                  label="Inference model"
+                  label={isAr ? "نموذج التقييم" : "Inference model"}
                   allowDeselect={false}
                   data={MODEL_OPTIONS}
                   value={activeModel}
@@ -600,23 +630,23 @@ export default function BatchScreeningPage() {
                   >
                     <Box ta="center">
                       <Text fz={11} c="var(--acadion-text-secondary)">
-                        Students
+                        {isAr ? "الطلاب" : "Students"}
                       </Text>
                       <Text fz={16} fw={600} className="tabular-nums">
                         {activeCohort.student_count}
                       </Text>
                     </Box>
-                    <Box ta="center" style={{ borderLeft: "1px solid var(--acadion-border)" }}>
+                    <Box ta="center" style={{ borderInlineStart: "1px solid var(--acadion-border)" }}>
                       <Text fz={11} c="var(--acadion-text-secondary)">
-                        Screened
+                        {isAr ? "المفحوصون" : "Screened"}
                       </Text>
                       <Text fz={16} fw={600} className="tabular-nums">
                         {activeCohort.screened_count}
                       </Text>
                     </Box>
-                    <Box ta="center" style={{ borderLeft: "1px solid var(--acadion-border)" }}>
+                    <Box ta="center" style={{ borderInlineStart: "1px solid var(--acadion-border)" }}>
                       <Text fz={11} c="var(--acadion-text-secondary)">
-                        High-risk
+                        {isAr ? "خطر مرتفع" : "High-risk"}
                       </Text>
                       <Text fz={16} fw={600} c="var(--acadion-risk-high-text)" className="tabular-nums">
                         {activeCohort.high_risk_count}
@@ -668,7 +698,7 @@ export default function BatchScreeningPage() {
                     disabled={!selectedCohortId || (activeCohort?.student_count ?? 0) === 0}
                     onClick={handleStartScreen}
                   >
-                    Screen cohort
+                    {isAr ? "فحص الدفعة" : "Screen cohort"}
                   </Button>
                 )}
                 <Button
@@ -677,7 +707,7 @@ export default function BatchScreeningPage() {
                   disabled={!selectedCohortId || (activeCohort?.student_count ?? 0) === 0}
                   onClick={handleExport}
                 >
-                  Export outreach CSV
+                  {isAr ? "تصدير قائمة التواصل CSV" : "Export outreach CSV"}
                 </Button>
               </Group>
             </Stack>
@@ -693,7 +723,7 @@ export default function BatchScreeningPage() {
                   <TextInput
                     size="xs"
                     w={200}
-                    placeholder="Search Student ID..."
+                    placeholder={isAr ? "بحث برقم الطالب..." : "Search Student ID..."}
                     leftSection={<IconSearch size={14} />}
                     value={search}
                     onChange={(e) => {
@@ -706,10 +736,10 @@ export default function BatchScreeningPage() {
                     w={150}
                     allowDeselect={false}
                     data={[
-                      { value: "", label: "All tiers" },
-                      { value: "high", label: "High risk" },
-                      { value: "medium", label: "Medium risk" },
-                      { value: "low", label: "Low risk" },
+                      { value: "", label: isAr ? "جميع الفئات" : "All tiers" },
+                      { value: "high", label: isAr ? "خطر مرتفع" : "High risk" },
+                      { value: "medium", label: isAr ? "خطر متوسط" : "Medium risk" },
+                      { value: "low", label: isAr ? "خطر منخفض" : "Low risk" },
                     ]}
                     value={tierFilter}
                     onChange={(v) => {
@@ -722,9 +752,9 @@ export default function BatchScreeningPage() {
                     w={190}
                     allowDeselect={false}
                     data={[
-                      { value: "risk_desc", label: "Highest risk first" },
-                      { value: "risk_asc", label: "Lowest risk first" },
-                      { value: "sem2_pass_rate_asc", label: "Lowest Sem 2 pass rate" },
+                      { value: "risk_desc", label: isAr ? "الأعلى خطراً أولاً" : "Highest risk first" },
+                      { value: "risk_asc", label: isAr ? "الأقل خطراً أولاً" : "Lowest risk first" },
+                      { value: "sem2_pass_rate_asc", label: isAr ? "الأقل نجاحاً في الفصل ٢" : "Lowest Sem 2 pass rate" },
                     ]}
                     value={sort}
                     onChange={(v) => setSort(v ?? "risk_desc")}
@@ -738,7 +768,9 @@ export default function BatchScreeningPage() {
                     loading={bulkCreating}
                     onClick={handleBulkCreateCases}
                   >
-                    Create cases for selected ({selectedRecords.length})
+                    {isAr
+                      ? `فتح حالات متابعة للمحددين (${selectedRecords.length})`
+                      : `Create cases for selected (${selectedRecords.length})`}
                   </Button>
                 )}
               </Group>
@@ -758,12 +790,16 @@ export default function BatchScreeningPage() {
               onPageChange={setPage}
               selectedRecords={canWrite ? selectedRecords : undefined}
               onSelectedRecordsChange={canWrite ? setSelectedRecords : undefined}
-              noRecordsText="No students in this cohort match the current filters."
+              noRecordsText={
+                isAr
+                  ? "لا يوجد طلاب في هذه الدفعة يطابقون الفلتر الحالي."
+                  : "No students in this cohort match the current filters."
+              }
               minHeight={220}
               columns={[
                 {
                   accessor: "external_student_id",
-                  title: "Student ID",
+                  title: isAr ? "رقم الطالب" : "Student ID",
                   render: (st) => (
                     <Text ff="monospace" fz={13} fw={600}>
                       {maskStudentId(st.external_student_id, maskIds)}
@@ -772,12 +808,12 @@ export default function BatchScreeningPage() {
                 },
                 {
                   accessor: "course",
-                  title: "Course",
-                  render: (st) => <Text fz={13}>{getCourseLabel(st.course)}</Text>,
+                  title: isAr ? "التخصص" : "Course",
+                  render: (st) => <Text fz={13}>{getCourseLabel(st.course, locale)}</Text>,
                 },
                 {
                   accessor: "sem2_pass_rate",
-                  title: "Sem 1 / Sem 2",
+                  title: isAr ? "الفصل ١ / الفصل ٢" : "Sem 1 / Sem 2",
                   render: (st) => (
                     <Text ff="monospace" fz={12} className="tabular-nums">
                       {formatPct(st.sem1_pass_rate, 0)} / {formatPct(st.sem2_pass_rate, 0)}
@@ -786,7 +822,7 @@ export default function BatchScreeningPage() {
                 },
                 {
                   accessor: "risk",
-                  title: "Risk",
+                  title: isAr ? "احتمال ترك الدراسة" : "Risk",
                   textAlign: "right",
                   render: (st) =>
                     st.latest_prediction ? (
@@ -797,13 +833,13 @@ export default function BatchScreeningPage() {
                       />
                     ) : (
                       <Text fz={12} c="var(--acadion-text-secondary)">
-                        Pending
+                        {isAr ? "بانتظار الفحص" : "Pending"}
                       </Text>
                     ),
                 },
                 {
                   accessor: "case",
-                  title: "Case",
+                  title: isAr ? "حالة المتابعة" : "Case",
                   render: (st) =>
                     st.active_case_status ? (
                       <CaseStatusPill status={st.active_case_status as CaseStatus} />
@@ -830,13 +866,13 @@ export default function BatchScreeningPage() {
                           leftSection={<IconFileText size={14} />}
                           onClick={() => router.push(`/students/${st.id}/report`)}
                         >
-                          Warning report (PDF)
+                          {isAr ? "تقرير الإنذار (PDF)" : "Warning report (PDF)"}
                         </Menu.Item>
                         <Menu.Item
                           leftSection={<IconArrowRight size={14} />}
                           onClick={() => router.push(`/students/${st.id}`)}
                         >
-                          Inspect student
+                          {isAr ? "عرض ملف الطالب" : "Inspect student"}
                         </Menu.Item>
                       </Menu.Dropdown>
                     </Menu>

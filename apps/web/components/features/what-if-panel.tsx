@@ -20,6 +20,7 @@ import { apiRequest } from "@/lib/api";
 import { MODEL_DISPLAY_NAMES } from "@/lib/labels";
 import { RiskBadge } from "@/components/acadion/risk-badge";
 import { InferenceThinkingCard } from "@/components/acadion/inference-thinking-card";
+import { useI18n } from "@/components/providers";
 import type { ServableModelKey, StudentFeatures, WhatIfResponse } from "@/types/api";
 
 interface WhatIfPanelProps {
@@ -36,6 +37,8 @@ export function WhatIfPanel({
   onToggle,
 }: WhatIfPanelProps) {
   const [internalOpened, setInternalOpened] = React.useState(true);
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
   const isOpened = controlledOpened ?? internalOpened;
   const toggle = onToggle ?? (() => setInternalOpened((v) => !v));
 
@@ -109,10 +112,12 @@ export function WhatIfPanel({
           <Group justify="space-between" align="center">
             <Box>
               <Text fz={14} fw={600} c="var(--acadion-text)">
-                What-If Simulator
+                {isAr ? "جرّب سيناريو" : "What-If Simulator"}
               </Text>
               <Text fz={12} c="var(--acadion-text-secondary)">
-                Test interventions without saving changes
+                {isAr
+                  ? "اختبر أثر التدخلات دون حفظ التغييرات"
+                  : "Test interventions without saving changes"}
               </Text>
             </Box>
             {isOpened ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
@@ -134,7 +139,7 @@ export function WhatIfPanel({
           <Box>
             <Group justify="space-between" mb={4}>
               <Text fz={12} fw={500} c="var(--acadion-text)">
-                Sem 2 approved units
+                {isAr ? "المقررات المجتازة (الفصل ٢)" : "Sem 2 approved units"}
               </Text>
               <Text fz={12} fw={600} className="tabular-nums">
                 {sem2Approved} / {maxSem2Units}
@@ -146,14 +151,14 @@ export function WhatIfPanel({
               step={1}
               value={sem2Approved}
               onChange={setSem2Approved}
-              label={(v) => `${v} units`}
+              label={(v) => (isAr ? `${v} مقررات` : `${v} units`)}
             />
           </Box>
 
           <Box>
             <Group justify="space-between" mb={4}>
               <Text fz={12} fw={500} c="var(--acadion-text)">
-                Sem 2 average grade (0–20)
+                {isAr ? "متوسط درجات الفصل ٢ (٠–٢٠)" : "Sem 2 average grade (0–20)"}
               </Text>
               <Text fz={12} fw={600} className="tabular-nums">
                 {sem2Grade.toFixed(1)}
@@ -172,27 +177,27 @@ export function WhatIfPanel({
           <Group grow gap="xs">
             <Box>
               <Text fz={12} fw={500} mb={4}>
-                Tuition fees
+                {isAr ? "الرسوم الدراسية" : "Tuition fees"}
               </Text>
               <SegmentedControl
                 value={tuitionOk}
                 onChange={setTuitionOk}
                 data={[
-                  { label: "Overdue", value: "0" },
-                  { label: "Up to date", value: "1" },
+                  { label: isAr ? "متأخرة" : "Overdue", value: "0" },
+                  { label: isAr ? "مسدّدة" : "Up to date", value: "1" },
                 ]}
               />
             </Box>
             <Box>
               <Text fz={12} fw={500} mb={4}>
-                Debtor
+                {isAr ? "مديونية مالية" : "Debtor"}
               </Text>
               <SegmentedControl
                 value={debtor}
                 onChange={setDebtor}
                 data={[
-                  { label: "No", value: "0" },
-                  { label: "Yes", value: "1" },
+                  { label: isAr ? "لا" : "No", value: "0" },
+                  { label: isAr ? "نعم" : "Yes", value: "1" },
                 ]}
               />
             </Box>
@@ -206,14 +211,14 @@ export function WhatIfPanel({
                 leftSection={<IconRotate size={13} />}
                 onClick={reset}
               >
-                Reset scenario
+                {isAr ? "إعادة ضبط السيناريو" : "Reset scenario"}
               </Button>
             </Group>
           )}
 
           {loading && (
             <Text fz={12} c="var(--acadion-text-secondary)">
-              Recalculating scenario...
+              {isAr ? "جارٍ إعادة حساب السيناريو..." : "Recalculating scenario..."}
             </Text>
           )}
           {error && (
@@ -234,7 +239,7 @@ export function WhatIfPanel({
               <Group justify="space-between" align="center">
                 <Box>
                   <Text fz={11} tt="uppercase" c="var(--acadion-text-secondary)">
-                    Before
+                    {isAr ? "قبل التعديل" : "Before"}
                   </Text>
                   <Text fz={16} fw={600} className="tabular-nums">
                     {(result.before.dropout_probability * 100).toFixed(1)}%
@@ -264,12 +269,12 @@ export function WhatIfPanel({
                   }}
                 >
                   {result.delta_points > 0 ? "+" : ""}
-                  {result.delta_points.toFixed(1)} pts
+                  {result.delta_points.toFixed(1)} {isAr ? "نقطة" : "pts"}
                 </Badge>
 
-                <Box ta="right">
+                <Box ta={isAr ? "left" : "right"}>
                   <Text fz={11} tt="uppercase" c="var(--acadion-text-secondary)">
-                    After
+                    {isAr ? "بعد التعديل" : "After"}
                   </Text>
                   <Text fz={16} fw={600} className="tabular-nums">
                     {(result.after.dropout_probability * 100).toFixed(1)}%
@@ -280,7 +285,7 @@ export function WhatIfPanel({
               <Divider my="xs" color="var(--acadion-border)" />
               <Group justify="space-between">
                 <Text fz={12} c="var(--acadion-text-secondary)">
-                  Simulated tier
+                  {isAr ? "مستوى الخطورة المتوقع" : "Simulated tier"}
                 </Text>
                 <RiskBadge level={result.after.risk_level} size="sm" />
               </Group>

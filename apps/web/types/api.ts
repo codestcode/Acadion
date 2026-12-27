@@ -7,7 +7,9 @@ export type ServableModelKey =
   | "mlp"
   | "tabular_resnet"
   | "confirmed_lightgbm"
-  | "confirmed_ensemble";
+  | "confirmed_ensemble"
+  | "quick_lightgbm"
+  | "quick_confirmed_lightgbm";
 export type PredictionMode = "all_students" | "confirmed_outcomes";
 export type PredictedLabel = "Not Dropout" | "Dropout" | "Graduate";
 export type CaseStatus = "new" | "contacted" | "in_progress" | "resolved" | "dropped_out";

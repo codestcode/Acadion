@@ -47,7 +47,8 @@ const COLUMNS: CaseStatus[] = ["new", "contacted", "in_progress", "resolved", "d
 export default function CasesPage() {
   const { user } = useAuth();
   const { demoMode, maskIds } = useUiPrefs();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isAr = locale === "ar";
 
   const [view, setView] = React.useState<"kanban" | "table">("kanban");
   const [assigneeFilter, setAssigneeFilter] = React.useState("");
@@ -75,20 +76,20 @@ export default function CasesPage() {
   const cases = casesQuery.data ?? [];
   const assignable = assignableQuery.data ?? [];
   const assigneeData = [
-    { value: "", label: "All assignees" },
+    { value: "", label: isAr ? "جميع المرشدين الأكاديميين" : "All assignees" },
     ...assignable.map((u) => ({ value: u.id, label: u.name })),
   ];
 
   return (
     <AppShell>
       <PageHeader
-        title="Intervention Cases"
-        description="Track advisor outreach from initial risk flag through resolution with notes, due dates, and status history."
+        title={t("casesTitle")}
+        description={t("casesDesc")}
         action={
           <>
             <Select
               aria-label="Filter by assignee"
-              w={180}
+              w={200}
               allowDeselect={false}
               data={assigneeData}
               value={assigneeFilter}
@@ -96,7 +97,7 @@ export default function CasesPage() {
             />
             <Switch
               size="sm"
-              label="Overdue only"
+              label={isAr ? "المتأخرة فقط" : "Overdue only"}
               checked={overdueOnly}
               onChange={(e) => setOverdueOnly(e.currentTarget.checked)}
             />
@@ -145,10 +146,12 @@ export default function CasesPage() {
           <Stack align="center" gap="xs" maw={420} mx="auto">
             <IconBriefcase size={28} stroke={1.6} color="var(--acadion-text-secondary)" />
             <Title order={2} fz={16}>
-              No intervention cases found
+              {isAr ? "لا توجد حالات متابعة" : "No intervention cases found"}
             </Title>
             <Text fz={13} c="var(--acadion-text-secondary)">
-              Open a case from Overview, Batch Screening, Predict Student, or any Student Detail page.
+              {isAr
+                ? "يمكنك فتح حالة متابعة من الرئيسية أو الفحص الجماعي أو ملف الطالب."
+                : "Open a case from Overview, Batch Screening, Predict Student, or any Student Detail page."}
             </Text>
           </Stack>
         </Paper>
@@ -199,7 +202,7 @@ export default function CasesPage() {
                       </Group>
 
                       <Text fz={12} c="var(--acadion-text-secondary)" truncate mt={4}>
-                        {getCourseLabel(c.student_course)}
+                        {getCourseLabel(c.student_course, locale)}
                       </Text>
 
                       {c.recommended_interventions.length > 0 && (
@@ -214,7 +217,7 @@ export default function CasesPage() {
 
                       <Group justify="space-between" gap={4}>
                         <Text fz={11} c="var(--acadion-text-secondary)" truncate maw={110}>
-                          {c.assignee_name ?? "Unassigned"}
+                          {c.assignee_name ?? (isAr ? "غير معيّن" : "Unassigned")}
                         </Text>
                         {c.due_date && (
                           <Badge
@@ -262,7 +265,7 @@ export default function CasesPage() {
             columns={[
               {
                 accessor: "student_external_id",
-                title: "Student ID",
+                title: isAr ? "رقم الطالب" : "Student ID",
                 render: (c) => (
                   <Text ff="monospace" fz={13} fw={600}>
                     {maskStudentId(c.student_external_id, maskIds)}
@@ -271,30 +274,30 @@ export default function CasesPage() {
               },
               {
                 accessor: "student_course",
-                title: "Course",
-                render: (c) => <Text fz={13}>{getCourseLabel(c.student_course)}</Text>,
+                title: isAr ? "التخصص" : "Course",
+                render: (c) => <Text fz={13}>{getCourseLabel(c.student_course, locale)}</Text>,
               },
               {
                 accessor: "status",
-                title: "Status",
+                title: isAr ? "الحالة" : "Status",
                 render: (c) => <CaseStatusPill status={c.status} />,
               },
               {
                 accessor: "assignee_name",
-                title: "Assignee",
+                title: isAr ? "المرشد الأكاديمي" : "Assignee",
                 render: (c) => (
                   <Text fz={13} c="var(--acadion-text-secondary)">
-                    {c.assignee_name ?? "Unassigned"}
+                    {c.assignee_name ?? (isAr ? "غير معيّن" : "Unassigned")}
                   </Text>
                 ),
               },
               {
                 accessor: "due_date",
-                title: "Due date",
+                title: isAr ? "تاريخ الاستحقاق" : "Due date",
                 render: (c) =>
                   c.due_date ? (
                     <Badge size="sm" variant="light" color={c.is_overdue ? "red" : "gray"}>
-                      {c.due_date} {c.is_overdue ? "· Overdue" : ""}
+                      {c.due_date} {c.is_overdue ? (isAr ? "· متأخرة" : "· Overdue") : ""}
                     </Badge>
                   ) : (
                     <Text fz={12} c="var(--acadion-text-secondary)">
@@ -304,7 +307,7 @@ export default function CasesPage() {
               },
               {
                 accessor: "current_risk",
-                title: "Creation → Current Risk",
+                title: isAr ? "الخطر عند الفتح ← الحالي" : "Creation → Current Risk",
                 textAlign: "right",
                 render: (c) => (
                   <Group justify="flex-end" gap="xs" wrap="nowrap">
@@ -325,7 +328,7 @@ export default function CasesPage() {
               },
               {
                 accessor: "report",
-                title: "Report",
+                title: isAr ? "التقرير" : "Report",
                 textAlign: "right",
                 width: 155,
                 render: (c) => (

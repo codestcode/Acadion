@@ -27,7 +27,7 @@ import {
   IconMessagePlus,
   IconPrinter,
 } from "@tabler/icons-react";
-import { apiRequest, ApiError } from "@/lib/api";
+import { apiDownloadFile, apiRequest, ApiError } from "@/lib/api";
 import { CASE_STATUS_LABELS, getCourseLabel } from "@/lib/labels";
 import { formatPct, maskStudentId } from "@/lib/risk";
 import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
@@ -181,7 +181,7 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
             )}
           </Group>
         ) : (
-          "Intervention Case"
+          t("casesTitle")
         )
       }
     >
@@ -196,11 +196,15 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
           {/* Full Case & Improvement Report (PDF) Action Strip */}
           <Group gap="xs" wrap="wrap">
             <Button
-              component={Link}
-              href={`/students/${detail.student_id}/report?autoprint=1`}
               size="sm"
               leftSection={<IconPrinter size={15} />}
               style={{ flex: 1 }}
+              onClick={() =>
+                void apiDownloadFile(
+                  `/api/v1/reports/students/${detail.student_id}/pdf?version=advisor&lang=${locale === "ar" ? "ar" : "en"}`,
+                  `acadion-advisor-briefing-${detail.student_external_id}.pdf`
+                )
+              }
             >
               {t("downloadCasePdf")}
             </Button>
@@ -228,7 +232,7 @@ export function CaseDrawer({ caseId, onClose, assignableUsers }: CaseDrawerProps
             <Group justify="space-between" align="flex-start">
               <Box>
                 <Text fz={14} fw={600}>
-                  {getCourseLabel(detail.student_course)}
+                  {getCourseLabel(detail.student_course, locale)}
                 </Text>
                 <Button
                   component={Link}

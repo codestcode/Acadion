@@ -35,13 +35,16 @@ import {
 import { apiDownloadCsv, apiRequest, ApiError } from "@/lib/api";
 import { formatPct } from "@/lib/risk";
 import { AppShell } from "@/components/layout/app-shell";
-import { useAuth, useUiPrefs } from "@/components/providers";
+import { useAuth, useI18n, useUiPrefs } from "@/components/providers";
+import { getRoleLabel } from "@/lib/labels";
 import { PageHeader } from "@/components/acadion/page-header";
 import type { AssignableUser, CohortSummary } from "@/types/api";
 
 export default function CohortsPage() {
   const { user } = useAuth();
   const { demoMode } = useUiPrefs();
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
   const queryClient = useQueryClient();
 
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -128,18 +131,22 @@ export default function CohortsPage() {
   const cohorts = cohortsQuery.data ?? [];
   const advisorData = (advisorsQuery.data ?? []).map((u) => ({
     value: u.id,
-    label: `${u.name} (${u.role})`,
+    label: `${u.name} (${getRoleLabel(u.role, locale)})`,
   }));
 
   return (
     <AppShell>
       <PageHeader
-        title="Cohorts"
-        description="Manage academic year cohorts, review screening progress, export outreach rosters, or purge cohort data."
+        title={isAr ? "الدفعات" : "Cohorts"}
+        description={
+          isAr
+            ? "إدارة الدفعات الدراسية ومتابعة تقدم الفحص وتصدير قوائم التواصل أو حذف بيانات الدفعة."
+            : "Manage academic year cohorts, review screening progress, export outreach rosters, or purge cohort data."
+        }
         action={
           canWrite && (
             <Button leftSection={<IconPlus size={15} />} onClick={() => setCreateOpen(true)}>
-              Create cohort
+              {isAr ? "إنشاء دفعة" : "Create cohort"}
             </Button>
           )
         }
@@ -177,14 +184,22 @@ export default function CohortsPage() {
           <Stack align="center" gap="sm" maw={420} mx="auto">
             <IconFolders size={28} stroke={1.6} color="var(--acadion-text-secondary)" />
             <Title order={2} fz={16}>
-              {demoMode ? "No demo cohorts available" : "No cohorts created yet"}
+              {demoMode
+                ? isAr
+                  ? "لا توجد دفعات تجريبية متاحة"
+                  : "No demo cohorts available"
+                : isAr
+                  ? "لم يتم إنشاء أي دفعة بعد"
+                  : "No cohorts created yet"}
             </Title>
             <Text fz={13} c="var(--acadion-text-secondary)">
-              Create a cohort to upload first-year student rosters and track dropout risk across semesters.
+              {isAr
+                ? "أنشئ دفعة جديدة لرفع قوائم طلاب السنة الأولى ومتابعة احتمال ترك الدراسة."
+                : "Create a cohort to upload first-year student rosters and track dropout risk across semesters."}
             </Text>
             {canWrite && (
               <Button leftSection={<IconPlus size={15} />} onClick={() => setCreateOpen(true)}>
-                Create first cohort
+                {isAr ? "إنشاء أول دفعة" : "Create first cohort"}
               </Button>
             )}
           </Stack>
@@ -205,13 +220,17 @@ export default function CohortsPage() {
                           {cohort.name}
                         </Title>
                         <Text fz={12} c="var(--acadion-text-secondary)" mt={2}>
-                          Academic Year {cohort.academic_year}
-                          {cohort.source_filename ? ` · ${cohort.source_filename}` : " · No CSV uploaded"}
+                          {isAr ? "العام الدراسي" : "Academic Year"} {cohort.academic_year}
+                          {cohort.source_filename
+                            ? ` · ${cohort.source_filename}`
+                            : isAr
+                              ? " · لم يُرفع ملف CSV"
+                              : " · No CSV uploaded"}
                         </Text>
                       </Box>
                       {cohort.is_demo && (
                         <Badge size="sm" variant="light" color="yellow">
-                          Demo
+                          {isAr ? "تجريبي" : "Demo"}
                         </Badge>
                       )}
                     </Group>
@@ -229,31 +248,31 @@ export default function CohortsPage() {
                     >
                       <Box ta="center">
                         <Text fz={11} c="var(--acadion-text-secondary)">
-                          Students
+                          {isAr ? "الطلاب" : "Students"}
                         </Text>
                         <Text fz={16} fw={600} className="tabular-nums">
                           {cohort.student_count}
                         </Text>
                       </Box>
-                      <Box ta="center" style={{ borderLeft: "1px solid var(--acadion-border)" }}>
+                      <Box ta="center" style={{ borderInlineStart: "1px solid var(--acadion-border)" }}>
                         <Text fz={11} c="var(--acadion-text-secondary)">
-                          Screened
+                          {isAr ? "المفحوصون" : "Screened"}
                         </Text>
                         <Text fz={16} fw={600} className="tabular-nums">
                           {cohort.screened_count}
                         </Text>
                       </Box>
-                      <Box ta="center" style={{ borderLeft: "1px solid var(--acadion-border)" }}>
+                      <Box ta="center" style={{ borderInlineStart: "1px solid var(--acadion-border)" }}>
                         <Text fz={11} c="var(--acadion-text-secondary)">
-                          High-risk
+                          {isAr ? "خطر مرتفع" : "High-risk"}
                         </Text>
                         <Text fz={16} fw={600} c="var(--acadion-risk-high-text)" className="tabular-nums">
                           {cohort.high_risk_count}
                         </Text>
                       </Box>
-                      <Box ta="center" style={{ borderLeft: "1px solid var(--acadion-border)" }}>
+                      <Box ta="center" style={{ borderInlineStart: "1px solid var(--acadion-border)" }}>
                         <Text fz={11} c="var(--acadion-text-secondary)">
-                          Avg risk
+                          {isAr ? "متوسط الخطر" : "Avg risk"}
                         </Text>
                         <Text fz={16} fw={600} className="tabular-nums">
                           {cohort.average_risk !== null ? formatPct(cohort.average_risk, 1) : "—"}
@@ -273,7 +292,7 @@ export default function CohortsPage() {
                           href="/batch"
                           leftSection={<IconUpload size={14} />}
                         >
-                          Upload / Screen
+                          {isAr ? "رفع / فحص" : "Upload / Screen"}
                         </Button>
                         <Button
                           variant="subtle"
@@ -287,21 +306,21 @@ export default function CohortsPage() {
                             )
                               .then(() =>
                                 notifications.show({
-                                  title: "CSV exported",
-                                  message: "Outreach list downloaded.",
+                                  title: isAr ? "تم تصدير CSV" : "CSV exported",
+                                  message: isAr ? "تم تحميل قائمة التواصل." : "Outreach list downloaded.",
                                   color: "green",
                                 })
                               )
                               .catch(() =>
                                 notifications.show({
-                                  title: "Export failed",
-                                  message: "Could not download CSV.",
+                                  title: isAr ? "فشل التصدير" : "Export failed",
+                                  message: isAr ? "تعذّر تحميل الملف." : "Could not download CSV.",
                                   color: "red",
                                 })
                               );
                           }}
                         >
-                          Export CSV
+                          {isAr ? "تصدير CSV" : "Export CSV"}
                         </Button>
                       </Group>
 
@@ -316,7 +335,7 @@ export default function CohortsPage() {
                             setPermanentPurge(false);
                           }}
                         >
-                          Delete
+                          {isAr ? "حذف" : "Delete"}
                         </Button>
                       )}
                     </Group>

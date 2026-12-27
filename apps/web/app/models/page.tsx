@@ -27,12 +27,14 @@ import {
 import { apiRequest } from "@/lib/api";
 import { formatPct } from "@/lib/risk";
 import { AppShell } from "@/components/layout/app-shell";
-import { useAuth } from "@/components/providers";
+import { useAuth, useI18n } from "@/components/providers";
 import { PageHeader } from "@/components/acadion/page-header";
 import type { ModelRegistryItem } from "@/types/api";
 
 export default function ModelPerformancePage() {
   const { user } = useAuth();
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
   const [selectedModelName, setSelectedModelName] = React.useState("lightgbm");
 
   const modelsQuery = useQuery<ModelRegistryItem[]>({
@@ -55,8 +57,12 @@ export default function ModelPerformancePage() {
   return (
     <AppShell>
       <PageHeader
-        title="Model Performance"
-        description="Verified holdout test benchmarks across all 7 trained models on the UCI 697 higher-education dataset (n = 4,424)."
+        title={isAr ? "أداء النماذج" : "Model Performance"}
+        description={
+          isAr
+            ? "نتائج التقييم المعتمدة لجميع النماذج المدرّبة على بيانات طلاب التعليم العالي (n = 4,424)."
+            : "Verified holdout test benchmarks across all trained models on the UCI 697 higher-education dataset (n = 4,424)."
+        }
       />
 
       {modelsQuery.isLoading && (
@@ -82,26 +88,28 @@ export default function ModelPerformancePage() {
 
       {models.length > 0 && (
         <Stack gap="md">
-          {/* 7-Model Benchmark Table */}
+          {/* Benchmark Table */}
           <Card p={0} style={{ overflow: "hidden" }}>
             <Box p="md" style={{ borderBottom: "1px solid var(--acadion-border)" }}>
-              <Title order={2}>All 7 Trained Models</Title>
+              <Title order={2}>{isAr ? "جميع النماذج المدرّبة" : "All Trained Models"}</Title>
               <Text fz={12} c="var(--acadion-text-secondary)">
-                Evaluated on the stratified holdout test split (885 students: 601 Not Dropout, 284 Dropout). Click any row to inspect its confusion matrix.
+                {isAr
+                  ? "نتائج الاختبار على عينة التحقق المنفصلة. انقر على أي صف لعرض مصفوفة الالتباس."
+                  : "Evaluated on the stratified holdout test split (885 students: 601 Not Dropout, 284 Dropout). Click any row to inspect its confusion matrix."}
               </Text>
             </Box>
             <Table.ScrollContainer minWidth={720}>
               <Table highlightOnHover verticalSpacing="sm" horizontalSpacing="md">
                 <Table.Thead>
                   <Table.Tr>
-                    <Table.Th>Model</Table.Th>
-                    <Table.Th>Serving</Table.Th>
-                    <Table.Th ta="right">Test Acc</Table.Th>
+                    <Table.Th>{isAr ? "النموذج" : "Model"}</Table.Th>
+                    <Table.Th>{isAr ? "الحالة" : "Serving"}</Table.Th>
+                    <Table.Th ta="right">{isAr ? "الدقة" : "Test Acc"}</Table.Th>
                     <Table.Th ta="right">ROC-AUC</Table.Th>
-                    <Table.Th ta="right">Dropout F1</Table.Th>
-                    <Table.Th ta="right">Precision</Table.Th>
-                    <Table.Th ta="right">Recall</Table.Th>
-                    <Table.Th ta="right">5-Fold CV</Table.Th>
+                    <Table.Th ta="right">{isAr ? "معيار F1" : "Dropout F1"}</Table.Th>
+                    <Table.Th ta="right">{isAr ? "الدقة التنبؤية" : "Precision"}</Table.Th>
+                    <Table.Th ta="right">{isAr ? "الاسترجاع" : "Recall"}</Table.Th>
+                    <Table.Th ta="right">{isAr ? "تحقق 5-Fold" : "5-Fold CV"}</Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>

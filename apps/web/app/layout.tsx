@@ -29,7 +29,11 @@ export const metadata: Metadata = {
     "Academic early-warning platform helping university advisors identify and support first-year students at risk of dropping out.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/icon.svg",
+    icon: [
+      { url: "/brand/favicon.png", type: "image/png", sizes: "64x64" },
+      { url: "/brand/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: [{ url: "/brand/icon-192.png", sizes: "192x192", type: "image/png" }],
   },
 };
 
