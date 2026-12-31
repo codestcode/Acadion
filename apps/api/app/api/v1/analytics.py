@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_accessible_cohort_ids, get_current_user
+from app.api.deps import get_accessible_cohort_ids, require_roles
 from app.core.errors import AppError
 from app.db.models import Case, Cohort, ModelRegistryRecord, Prediction, Student, User
 from app.db.session import get_db
@@ -43,11 +43,11 @@ def analytics_overview(
     cohort_id: str | None = Query(default=None),
     is_demo: bool | None = Query(default=None),
     model: str | None = Query(default=None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("admin", "advisor")),
     db: Session = Depends(get_db),
 ) -> AnalyticsOverviewResponse:
     allowed_ids = get_accessible_cohort_ids(db, current_user)
-    if cohort_id and cohort_id not in set(allowed_ids):
+    if cohort_id and current_user.role != "admin" and cohort_id not in set(allowed_ids):
         raise AppError(code="FORBIDDEN", message="Cohort not accessible.", status_code=403)
 
     selected_record: ModelRegistryRecord | None = None
@@ -129,11 +129,14 @@ def analytics_overview(
         .outerjoin(Prediction, Student.latest_prediction_id == Prediction.id)
         .outerjoin(active_case_subq, Student.id == active_case_subq.c.student_id)
         .where(
-            Student.cohort_id.in_(allowed_ids),
             Student.deleted_at.is_(None),
             Cohort.deleted_at.is_(None),
         )
     )
+    if current_user.role == "advisor":
+        stmt = stmt.where(Student.advisor_id == current_user.id)
+    elif current_user.role != "admin":
+        stmt = stmt.where(Student.cohort_id.in_(allowed_ids))
     if cohort_id:
         stmt = stmt.where(Student.cohort_id == cohort_id)
     if is_demo is not None:
@@ -207,6 +210,7 @@ def analytics_overview(
         StudentListItem(
             id=student.id,
             external_student_id=student.external_student_id,
+            full_name=student.full_name,
             cohort_id=student.cohort_id,
             course=student.course,
             debtor=student.debtor,
@@ -243,13 +247,13 @@ def analytics_overview(
 def analytics_trends(
     cohort_id: str | None = Query(default=None),
     is_demo: bool | None = Query(default=None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("admin", "advisor")),
     db: Session = Depends(get_db),
 ) -> AnalyticsTrendsResponse:
     allowed_ids = get_accessible_cohort_ids(db, current_user)
-    if cohort_id and cohort_id not in set(allowed_ids):
+    if cohort_id and current_user.role != "admin" and cohort_id not in set(allowed_ids):
         raise AppError(code="FORBIDDEN", message="Cohort not accessible.", status_code=403)
-    if not allowed_ids:
+    if not allowed_ids and current_user.role != "admin":
         return AnalyticsTrendsResponse(
             students_with_history=0,
             improved_count=0,
@@ -264,12 +268,13 @@ def analytics_trends(
         .join(Student, Prediction.student_id == Student.id)
         .join(Cohort, Student.cohort_id == Cohort.id)
         .where(
-            Student.cohort_id.in_(allowed_ids),
             Student.deleted_at.is_(None),
             Cohort.deleted_at.is_(None),
         )
         .order_by(Prediction.student_id, Prediction.created_at.asc())
     )
+    if current_user.role == "advisor":
+        stmt = stmt.where(Student.advisor_id == current_user.id)
     if cohort_id:
         stmt = stmt.where(Student.cohort_id == cohort_id)
     if is_demo is not None:
@@ -302,6 +307,7 @@ def analytics_trends(
             StudentTrendItem(
                 student_id=student.id,
                 external_student_id=student.external_student_id,
+                full_name=student.full_name,
                 course=student.course,
                 first_probability=first.dropout_probability,
                 latest_probability=latest.dropout_probability,
@@ -330,13 +336,13 @@ def analytics_trends(
 def analytics_constellation(
     cohort_id: str | None = Query(default=None),
     is_demo: bool | None = Query(default=None),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("admin", "advisor")),
     db: Session = Depends(get_db),
 ) -> AnalyticsConstellationResponse:
     allowed_ids = get_accessible_cohort_ids(db, current_user)
-    if cohort_id and cohort_id not in set(allowed_ids):
+    if cohort_id and current_user.role != "admin" and cohort_id not in set(allowed_ids):
         raise AppError(code="FORBIDDEN", message="Cohort not accessible.", status_code=403)
-    if not allowed_ids:
+    if not allowed_ids and current_user.role != "admin":
         return AnalyticsConstellationResponse(total=0, points=[])
 
     active_case_subq = (
@@ -349,6 +355,7 @@ def analytics_constellation(
         select(
             Student.id,
             Student.external_student_id,
+            Student.full_name,
             Student.course,
             Student.sem2_pass_rate,
             Student.tuition_fees_up_to_date,
@@ -362,12 +369,13 @@ def analytics_constellation(
         .join(Prediction, Student.latest_prediction_id == Prediction.id)
         .outerjoin(active_case_subq, Student.id == active_case_subq.c.student_id)
         .where(
-            Student.cohort_id.in_(allowed_ids),
             Student.deleted_at.is_(None),
             Cohort.deleted_at.is_(None),
         )
         .order_by(Student.course.asc(), Prediction.dropout_probability.desc())
     )
+    if current_user.role == "advisor":
+        stmt = stmt.where(Student.advisor_id == current_user.id)
     if cohort_id:
         stmt = stmt.where(Student.cohort_id == cohort_id)
     if is_demo is not None:
@@ -378,6 +386,7 @@ def analytics_constellation(
         ConstellationPoint(
             student_id=row.id,
             external_student_id=row.external_student_id,
+            full_name=row.full_name,
             course=row.course,
             dropout_probability=row.dropout_probability,
             risk_level=row.risk_level,

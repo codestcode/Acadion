@@ -17,6 +17,7 @@ import {
   Stack,
   Table,
   Text,
+  TextInput,
   Title,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
@@ -24,6 +25,7 @@ import {
   IconDatabaseExport,
   IconFileSpreadsheet,
   IconScale,
+  IconSearch,
   IconUsersGroup,
 } from "@tabler/icons-react";
 import { apiDownloadFile, apiRequest, ApiError } from "@/lib/api";
@@ -45,6 +47,7 @@ interface WorkloadResponse {
   unassigned_students: Array<{
     id: string;
     external_student_id: string;
+    full_name?: string | null;
     course: number;
     risk_level: string | null;
     dropout_probability: number | null;
@@ -74,6 +77,7 @@ export function AdminOperationsPanel() {
   const queryClient = useQueryClient();
 
   const [selectedStudentIds, setSelectedStudentIds] = React.useState<string[]>([]);
+  const [unassignedSearch, setUnassignedSearch] = React.useState("");
   const [targetProfId, setTargetProfId] = React.useState<string>("");
   const [assigning, setAssigning] = React.useState(false);
 
@@ -185,7 +189,16 @@ export function AdminOperationsPanel() {
     label: `${p.name} (${p.assigned_students} assigned)`,
   }));
 
-  const unassigned = workloadQuery.data?.unassigned_students ?? [];
+  const unassigned = React.useMemo(() => {
+    const list = workloadQuery.data?.unassigned_students ?? [];
+    const q = unassignedSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (s) =>
+        s.external_student_id.toLowerCase().includes(q) ||
+        (s.full_name ?? "").toLowerCase().includes(q)
+    );
+  }, [workloadQuery.data?.unassigned_students, unassignedSearch]);
 
   return (
     <Stack gap="md">
@@ -257,6 +270,15 @@ export function AdminOperationsPanel() {
               </Group>
             </Group>
 
+            <TextInput
+              size="xs"
+              mb="xs"
+              placeholder={isAr ? "ابحث باسم الطالب أو الكود..." : "Search by student name or code..."}
+              leftSection={<IconSearch size={14} />}
+              value={unassignedSearch}
+              onChange={(e) => setUnassignedSearch(e.currentTarget.value)}
+            />
+
             <Box mah={220} style={{ overflowY: "auto" }}>
               <Stack gap={6}>
                 {unassigned.slice(0, 25).map((st) => (
@@ -272,8 +294,12 @@ export function AdminOperationsPanel() {
                           );
                         }}
                         label={
-                          <Text ff="monospace" fz={12} fw={600}>
-                            {st.external_student_id} · {getCourseLabel(st.course)}
+                          <Text fz={12} fw={600}>
+                            {st.full_name ? `${st.full_name} (` : ""}
+                            <Text span ff="monospace" fz={11}>
+                              {st.external_student_id}
+                            </Text>
+                            {st.full_name ? ")" : ""} · {getCourseLabel(st.course)}
                           </Text>
                         }
                       />

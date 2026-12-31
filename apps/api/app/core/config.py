@@ -63,7 +63,24 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = True
     email_allow_real_send: bool = False
 
-    @field_validator("cookie_domain", "model_artifacts_dir", mode="before")
+    # LLM Assistant providers (backend-only; keys must live ONLY in .env / platform secrets)
+    groq_api_key: str | None = None
+    groq_model: str = "openai/gpt-oss-120b"
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-4-hydrogen"
+    openrouter_api_key: str | None = None
+    openrouter_model: str = "google/gemma-4-26b-a4b-it:free"
+    llm_timeout_seconds: float = 20.0
+    llm_rate_limit_per_hour: int = 30
+
+    @field_validator(
+        "cookie_domain",
+        "model_artifacts_dir",
+        "groq_api_key",
+        "gemini_api_key",
+        "openrouter_api_key",
+        mode="before",
+    )
     @classmethod
     def _empty_str_to_none(cls, value: str | None) -> str | None:
         if isinstance(value, str) and not value.strip():

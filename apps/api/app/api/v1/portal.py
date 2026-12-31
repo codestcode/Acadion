@@ -9,20 +9,27 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_accessible_cohort_ids, get_current_user, require_roles
+from app.api.deps import assert_staff_can_access_student, get_accessible_cohort_ids, get_current_user, require_roles
 from app.core.errors import AppError
 from app.core.security import hash_password
 from app.db.base import utcnow
 from app.db.models import (
     AcademicCheckin,
+    AdvisorAvailabilitySlot,
+    Announcement,
     Case,
     CourseHelpRequest,
+    HelpRequest,
+    Major,
+    MajorResource,
     Meeting,
     Message,
     Notification,
     Prediction,
     Student,
+    StudentGoal,
     StudentTask,
+    TaskSubmission,
     User,
     WellbeingCheckin,
 )
@@ -52,19 +59,7 @@ def _require_linked_student(db: Session, user: User) -> Student:
 
 
 def _assert_professor_student_access(db: Session, user: User, student: Student) -> None:
-    if user.role == "admin":
-        return
-    if user.role != "advisor":
-        raise AppError(code="FORBIDDEN", message="Professor or admin access required.", status_code=403)
-    if student.advisor_id is not None and student.advisor_id != user.id:
-        raise AppError(
-            code="FORBIDDEN",
-            message="This student is assigned to a different professor.",
-            status_code=403,
-        )
-    allowed = set(get_accessible_cohort_ids(db, user))
-    if student.cohort_id not in allowed and student.advisor_id != user.id:
-        raise AppError(code="FORBIDDEN", message="You do not have access to this student.", status_code=403)
+    assert_staff_can_access_student(db, user, student)
 
 
 def _evaluate_checkin_warnings(attendance_rate: float, midterm_score: float) -> tuple[str, list[str]]:
@@ -106,8 +101,8 @@ class TaskToggle(BaseModel):
 class MeetingCreate(BaseModel):
     student_id: str | None = None
     scheduled_for: datetime
-    duration_minutes: int = Field(default=30, ge=10, le=120)
-    topic: str = Field(min_length=2, max_length=200)
+    duration_minutes: int = Field(default=30, ge=10, le=180)
+    topic: str = Field(default="Advising meeting", min_length=1, max_length=200)
     notes: str | None = Field(default=None, max_length=1000)
 
 
@@ -211,6 +206,121 @@ def get_student_portal_home(
     )
 
     completed_tasks = sum(1 for t in tasks if t.completed)
+    major = db.get(Major, student.major_id) if student.major_id else None
+    goals = list(
+        db.scalars(
+            select(StudentGoal)
+            .where(StudentGoal.student_id == student.id)
+            .order_by(StudentGoal.created_at.desc())
+        ).all()
+    )
+    submissions = list(
+        db.scalars(
+            select(TaskSubmission)
+            .where(TaskSubmission.student_id == student.id)
+            .order_by(TaskSubmission.submitted_at.desc())
+        ).all()
+    )
+    subs_by_task: dict[str, list[dict[str, Any]]] = {}
+    for sub in submissions:
+        subs_by_task.setdefault(sub.task_id, []).append(
+            {
+                "id": sub.id,
+                "note": sub.note,
+                "original_filename": sub.original_filename,
+                "size_bytes": sub.size_bytes,
+                "submitted_at": sub.submitted_at.isoformat(),
+            }
+        )
+    res_stmt = select(MajorResource).where(
+        or_(
+            MajorResource.major_id.is_(None),
+            MajorResource.major_id == student.major_id if student.major_id else MajorResource.major_id.is_(None),
+        )
+    ).order_by(MajorResource.created_at.desc())
+    resources = list(db.scalars(res_stmt).all())
+
+    announcements = (
+        list(
+            db.scalars(
+                select(Announcement)
+                .where(
+                    Announcement.author_id == student.advisor_id,
+                    or_(
+                        Announcement.major_id.is_(None),
+                        Announcement.major_id == student.major_id if student.major_id else Announcement.major_id.is_(None),
+                    ),
+                )
+                .order_by(Announcement.created_at.desc())
+                .limit(20)
+            ).all()
+        )
+        if student.advisor_id
+        else []
+    )
+    now_dt = utcnow()
+    available_slots = (
+        list(
+            db.scalars(
+                select(AdvisorAvailabilitySlot)
+                .where(
+                    AdvisorAvailabilitySlot.advisor_id == student.advisor_id,
+                    AdvisorAvailabilitySlot.is_booked.is_(False),
+                    AdvisorAvailabilitySlot.starts_at >= now_dt,
+                )
+                .order_by(AdvisorAvailabilitySlot.starts_at.asc())
+                .limit(20)
+            ).all()
+        )
+        if student.advisor_id
+        else []
+    )
+    help_requests = list(
+        db.scalars(
+            select(HelpRequest)
+            .where(HelpRequest.student_id == student.id)
+            .order_by(HelpRequest.created_at.desc())
+            .limit(20)
+        ).all()
+    )
+
+    progress_timeline: list[dict[str, Any]] = []
+    for t in tasks:
+        if t.completed and t.completed_at:
+            progress_timeline.append(
+                {
+                    "kind": "task_completed",
+                    "title": t.title,
+                    "timestamp": t.completed_at.isoformat(),
+                }
+            )
+    for g in goals:
+        if g.status == "completed":
+            progress_timeline.append(
+                {
+                    "kind": "goal_completed",
+                    "title": g.title,
+                    "timestamp": g.updated_at.isoformat(),
+                }
+            )
+    for m in meetings:
+        progress_timeline.append(
+            {
+                "kind": f"meeting_{m.status}",
+                "title": m.topic,
+                "timestamp": m.scheduled_for.isoformat(),
+            }
+        )
+    for c in checkins:
+        progress_timeline.append(
+            {
+                "kind": "checkin",
+                "title": f"{c.course_label} ({c.attendance_rate:.0f}% / {c.midterm_score:.1f}/20)",
+                "timestamp": c.created_at.isoformat(),
+            }
+        )
+    progress_timeline.sort(key=lambda x: x["timestamp"], reverse=True)
+
     achievements: list[dict[str, str]] = []
     if student.sem1_pass_rate >= 0.7:
         achievements.append({"id": "sem1_strong", "title": "Strong Semester 1 Completion"})
@@ -220,11 +330,24 @@ def get_student_portal_home(
         achievements.append({"id": "advisor_connect", "title": "Connected with Advisor"})
     if len(wellbeing) >= 1:
         achievements.append({"id": "self_check", "title": "Wellbeing Self-Check"})
+    if any(g.status == "completed" for g in goals):
+        achievements.append({"id": "goal_achiever", "title": "Goal Achiever"})
 
     return {
         "student_id": student.id,
         "external_student_id": student.external_student_id,
+        "full_name": student.full_name,
         "course": student.course,
+        "major": (
+            {
+                "id": major.id,
+                "code": major.code,
+                "name_en": major.name_en,
+                "name_ar": major.name_ar,
+            }
+            if major
+            else None
+        ),
         "email": student.email,
         "academics": {
             "sem1_enrolled": int(f.get("cu_1st_sem_enrolled", 0)),
@@ -266,9 +389,62 @@ def get_student_portal_home(
                 "category": t.category,
                 "due_date": t.due_date.isoformat() if t.due_date else None,
                 "completed": t.completed,
+                "submissions": subs_by_task.get(t.id, []),
             }
             for t in tasks
         ],
+        "goals": [
+            {
+                "id": g.id,
+                "title": g.title,
+                "target_date": g.target_date.isoformat() if g.target_date else None,
+                "progress": g.progress,
+                "status": g.status,
+            }
+            for g in goals
+        ],
+        "resources": [
+            {
+                "id": r.id,
+                "major_id": r.major_id,
+                "title_en": r.title_en,
+                "title_ar": r.title_ar,
+                "description_en": r.description_en,
+                "description_ar": r.description_ar,
+                "url": r.url,
+                "resource_type": r.resource_type,
+            }
+            for r in resources
+        ],
+        "announcements": [
+            {
+                "id": a.id,
+                "title": a.title,
+                "body": a.body,
+                "created_at": a.created_at.isoformat(),
+            }
+            for a in announcements
+        ],
+        "available_slots": [
+            {
+                "id": s.id,
+                "starts_at": s.starts_at.isoformat(),
+                "ends_at": s.ends_at.isoformat(),
+                "location": s.location,
+            }
+            for s in available_slots
+        ],
+        "help_requests": [
+            {
+                "id": h.id,
+                "category": h.category,
+                "message": h.message,
+                "status": h.status,
+                "created_at": h.created_at.isoformat(),
+            }
+            for h in help_requests
+        ],
+        "progress_timeline": progress_timeline[:30],
         "meetings": [
             {
                 "id": m.id,
@@ -915,18 +1091,12 @@ def local_role_scoped_assistant(
             "scope": "student_self",
         }
 
-    # Admin or Professor scope
-    allowed = get_accessible_cohort_ids(db, current_user)
+    # Admin or Professor scope (strict assignment for professors)
     student_stmt = select(Student, Prediction).outerjoin(
         Prediction, Student.latest_prediction_id == Prediction.id
     ).where(Student.deleted_at.is_(None))
     if current_user.role == "advisor":
-        student_stmt = student_stmt.where(
-            or_(
-                Student.advisor_id == current_user.id,
-                and_(Student.advisor_id.is_(None), Student.cohort_id.in_(allowed)),
-            )
-        )
+        student_stmt = student_stmt.where(Student.advisor_id == current_user.id)
     rows = db.execute(student_stmt).all()
     high_risk = [s for s, p in rows if p and p.risk_level == "high"]
     return {

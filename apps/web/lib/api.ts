@@ -110,9 +110,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T> = {
     schema,
   } = options;
 
+  const effectiveFormData = formData ?? (body instanceof FormData ? body : undefined);
+  const effectiveJsonBody = body instanceof FormData ? undefined : body;
+
   const makeHeaders = (token: string | null): HeadersInit => {
     const h: Record<string, string> = {};
-    if (!formData && body !== undefined) {
+    if (!effectiveFormData && effectiveJsonBody !== undefined) {
       h["Content-Type"] = "application/json";
     }
     if (auth && token) {
@@ -125,7 +128,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions<T> = {
   const buildInit = (token: string | null): RequestInit => ({
     method,
     headers: makeHeaders(token),
-    body: formData ?? (body !== undefined ? JSON.stringify(body) : undefined),
+    body: effectiveFormData ?? (effectiveJsonBody !== undefined ? JSON.stringify(effectiveJsonBody) : undefined),
   });
 
   let res = await fetchWithTimeout(url, buildInit(accessToken), timeoutMs);

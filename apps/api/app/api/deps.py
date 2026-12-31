@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.core.security import decode_access_token
-from app.db.models import Cohort, CohortAdvisor, User
+from app.db.models import Cohort, CohortAdvisor, Student, User
 from app.db.session import get_db
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -76,15 +76,67 @@ def require_roles(*allowed_roles: str) -> Callable[..., User]:
 
 
 def get_accessible_cohort_ids(db: Session, user: User, *, include_deleted: bool = False) -> list[str]:
-    """Return cohort IDs visible to the user based on role and advisor assignment."""
+    """Return cohort IDs visible to the user based on role and strict student assignment."""
     stmt = select(Cohort.id)
     if not include_deleted:
         stmt = stmt.where(Cohort.deleted_at.is_(None))
 
-    if user.role in ("admin", "viewer"):
+    if user.role == "admin":
         return list(db.scalars(stmt).all())
 
-    # Advisors see cohorts they created or are explicitly assigned to
-    assigned_subq = select(CohortAdvisor.cohort_id).where(CohortAdvisor.user_id == user.id)
-    stmt = stmt.where(or_(Cohort.created_by == user.id, Cohort.id.in_(assigned_subq)))
+    if user.role == "viewer":
+        if not user.student_id:
+            return []
+        st = db.get(Student, user.student_id)
+        if st is None or st.deleted_at is not None:
+            return []
+        return [st.cohort_id]
+
+    # Professors (advisors) see cohorts containing at least one currently assigned student
+    # (or cohorts they created themselves if they have no assigned students elsewhere).
+    assigned_cohorts_subq = (
+        select(Student.cohort_id)
+        .where(Student.advisor_id == user.id, Student.deleted_at.is_(None))
+        .distinct()
+    )
+    stmt = stmt.where(or_(Cohort.id.in_(assigned_cohorts_subq), Cohort.created_by == user.id))
     return list(db.scalars(stmt).all())
+
+
+def assert_can_access_student(db: Session, user: User, student: Student) -> None:
+    """Strict RBAC check for any user accessing a student record.
+
+    - admin: allowed
+    - advisor (professor): ONLY if student.advisor_id == user.id (strict assignment!)
+    - viewer (student): ONLY if user.student_id == student.id
+    """
+    if user.role == "admin":
+        return
+    if user.role == "viewer":
+        if user.student_id != student.id:
+            raise AppError(
+                code="FORBIDDEN",
+                message="You can only access your own student record.",
+                status_code=403,
+            )
+        return
+    if user.role == "advisor":
+        if student.advisor_id != user.id:
+            raise AppError(
+                code="FORBIDDEN",
+                message="You can only access students currently assigned to you.",
+                status_code=403,
+            )
+        return
+    raise AppError(code="FORBIDDEN", message="Access denied.", status_code=403)
+
+
+def assert_staff_can_access_student(db: Session, user: User, student: Student) -> None:
+    """Strict RBAC check for staff (admin or assigned professor) accessing a student."""
+    if user.role == "viewer":
+        raise AppError(
+            code="FORBIDDEN",
+            message="Students must access their own data via the Student Portal.",
+            status_code=403,
+        )
+    assert_can_access_student(db, user, student)

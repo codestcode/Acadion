@@ -193,6 +193,8 @@ export interface PredictionRecord {
   feature_contributions: FeatureContributionItem[] | null;
   reasons: ReasonItem[] | null;
   interventions: InterventionItem[] | null;
+  limited_reliability?: boolean;
+  reliability_reason?: string | null;
   created_by: string | null;
   created_at: string;
 }
@@ -244,8 +246,13 @@ export interface BatchJob {
 export interface StudentListItem {
   id: string;
   external_student_id: string;
+  full_name?: string | null;
   email?: string | null;
   advisor_id?: string | null;
+  major_id?: string | null;
+  major_name_en?: string | null;
+  major_name_ar?: string | null;
+  major_code?: string | null;
   cohort_id: string;
   course: number;
   debtor: number;
@@ -277,6 +284,7 @@ export interface CaseRead {
   id: string;
   student_id: string;
   student_external_id: string;
+  student_full_name?: string | null;
   student_course: number;
   cohort_id: string;
   status: CaseStatus;

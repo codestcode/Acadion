@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_accessible_cohort_ids, require_roles
+from app.api.deps import assert_staff_can_access_student, require_roles
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.risk import classify_risk
@@ -64,6 +64,8 @@ def _enrich_raw_prediction(
         reasons=reasons,
         interventions=interventions,
         feature_contributions=contributions,
+        limited_reliability=bool(raw.get("limited_reliability", False)),
+        reliability_reason=raw.get("reliability_reason"),
         saved=False,
     )
 
@@ -253,13 +255,18 @@ def predict_single(
         if student is None or student.deleted_at is not None:
             raise AppError(code="STUDENT_NOT_FOUND", message="Student not found.", status_code=404)
 
-        accessible_cohorts = set(get_accessible_cohort_ids(db, current_user))
-        if student.cohort_id not in accessible_cohorts:
-            raise AppError(
-                code="FORBIDDEN",
-                message="You do not have access to this student's cohort.",
-                status_code=403,
-            )
+        assert_staff_can_access_student(db, current_user, student)
+
+        # If student belongs to a custom major without UCI training code, enforce limited reliability
+        if student.major_id:
+            from app.db.models import Major
+
+            major = db.get(Major, student.major_id)
+            if major is not None and major.uci_course_code is None:
+                enriched.limited_reliability = True
+                enriched.reliability_reason = (
+                    "Custom major without historical UCI training data; overall baseline averages were used."
+                )
 
         pred = Prediction(
             student_id=student.id,
@@ -276,6 +283,8 @@ def predict_single(
             ),
             reasons=[r.model_dump() for r in enriched.reasons],
             interventions=[i.model_dump() for i in enriched.interventions],
+            limited_reliability=enriched.limited_reliability,
+            reliability_reason=enriched.reliability_reason,
             created_by=current_user.id,
         )
         db.add(pred)

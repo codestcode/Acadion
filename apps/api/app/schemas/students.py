@@ -22,6 +22,8 @@ class PredictionRecordRead(BaseModel):
     feature_contributions: list[dict[str, Any]] | None = None
     reasons: list[dict[str, Any]] | None = None
     interventions: list[dict[str, Any]] | None = None
+    limited_reliability: bool = False
+    reliability_reason: str | None = None
     created_by: str | None = None
     created_at: datetime
 
@@ -29,8 +31,13 @@ class PredictionRecordRead(BaseModel):
 class StudentListItem(BaseModel):
     id: str
     external_student_id: str
+    full_name: str | None = None
     email: str | None = None
     advisor_id: str | None = None
+    major_id: str | None = None
+    major_name_en: str | None = None
+    major_name_ar: str | None = None
+    major_code: str | None = None
     cohort_id: str
     course: int
     debtor: int
@@ -59,5 +66,6 @@ class StudentDetailResponse(StudentListItem):
 
 
 class StudentUpdateRequest(BaseModel):
+    full_name: str | None = None
     email: EmailStr | None = None
     advisor_id: str | None = None

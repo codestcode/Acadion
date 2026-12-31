@@ -141,13 +141,19 @@ class Student(Base):
         Index("ix_students_course", "course"),
         Index("ix_students_financial", "debtor", "tuition_fees_up_to_date"),
         Index("ix_students_advisor_id", "advisor_id"),
+        Index("ix_students_major_id", "major_id"),
+        Index("ix_students_full_name", "full_name"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
     external_student_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    full_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     advisor_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    major_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("majors.id", ondelete="SET NULL"), nullable=True
     )
     cohort_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("cohorts.id", ondelete="CASCADE"), nullable=False
@@ -253,6 +259,8 @@ class Prediction(Base):
     )
     reasons: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONBType, nullable=True)
     interventions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONBType, nullable=True)
+    limited_reliability: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reliability_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_by: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -468,11 +476,15 @@ class Message(Base):
     __table_args__ = (
         Index("ix_portal_messages_student_id", "student_id"),
         Index("ix_portal_messages_recipient_id", "recipient_id"),
+        Index("ix_portal_messages_thread_id", "thread_id"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
-    student_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+    thread_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("message_threads.id", ondelete="CASCADE"), nullable=True
+    )
+    student_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("students.id", ondelete="CASCADE"), nullable=True
     )
     sender_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -482,6 +494,7 @@ class Message(Base):
     )
     body: Mapped[str] = mapped_column(Text, nullable=False)
     is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
@@ -571,4 +584,314 @@ class SystemSetting(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class Major(Base):
+    __tablename__ = "majors"
+    __table_args__ = (
+        Index("ix_majors_code", "code", unique=True),
+        Index("ix_majors_uci_course_code", "uci_course_code"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    code: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
+    name_en: Mapped[str] = mapped_column(String(160), nullable=False)
+    name_ar: Mapped[str] = mapped_column(String(160), nullable=False)
+    description_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description_ar: Mapped[str | None] = mapped_column(Text, nullable=True)
+    uci_course_code: Mapped[int | None] = mapped_column(Integer, nullable=True, unique=True)
+    is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_by: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class ProfessorMajor(Base):
+    __tablename__ = "professor_majors"
+
+    professor_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    major_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("majors.id", ondelete="CASCADE"), primary_key=True
+    )
+    assigned_by: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class StudentAssignmentHistory(Base):
+    __tablename__ = "student_assignment_history"
+    __table_args__ = (Index("ix_student_assignment_history_student_id", "student_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    student_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+    )
+    from_advisor_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    to_advisor_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    changed_by: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class AdvisorAvailabilitySlot(Base):
+    __tablename__ = "advisor_availability_slots"
+    __table_args__ = (
+        Index("ix_advisor_slots_advisor_starts", "advisor_id", "starts_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    advisor_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    location: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    is_booked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    booked_meeting_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("meetings.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class MajorResource(Base):
+    __tablename__ = "major_resources"
+    __table_args__ = (Index("ix_major_resources_major_id", "major_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    major_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("majors.id", ondelete="CASCADE"), nullable=True
+    )
+    title_en: Mapped[str] = mapped_column(String(180), nullable=False)
+    title_ar: Mapped[str] = mapped_column(String(180), nullable=False)
+    description_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description_ar: Mapped[str | None] = mapped_column(Text, nullable=True)
+    url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    resource_type: Mapped[str] = mapped_column(String(32), nullable=False, default="guide")
+    created_by: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class Announcement(Base):
+    __tablename__ = "announcements"
+    __table_args__ = (Index("ix_announcements_author_id", "author_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    author_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    major_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("majors.id", ondelete="SET NULL"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class StudentGoal(Base):
+    __tablename__ = "student_goals"
+    __table_args__ = (Index("ix_student_goals_student_id", "student_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    student_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    target_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class TaskSubmission(Base):
+    __tablename__ = "task_submissions"
+    __table_args__ = (Index("ix_task_submissions_task_id", "task_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("student_tasks.id", ondelete="CASCADE"), nullable=False
+    )
+    student_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+    )
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    original_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    stored_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    content_type: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    size_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    submitted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class HelpRequest(Base):
+    __tablename__ = "help_requests"
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('academic', 'financial', 'personal')",
+            name="ck_help_requests_category",
+        ),
+        CheckConstraint(
+            "status IN ('open', 'acknowledged', 'resolved')",
+            name="ck_help_requests_status",
+        ),
+        Index("ix_help_requests_student_id", "student_id"),
+        Index("ix_help_requests_advisor_id", "advisor_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    student_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+    )
+    advisor_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    category: Mapped[str] = mapped_column(String(24), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MessageThread(Base):
+    __tablename__ = "message_threads"
+    __table_args__ = (
+        CheckConstraint(
+            "thread_type IN ('professor_student', 'admin_professor', 'admin_student')",
+            name="ck_message_threads_type",
+        ),
+        Index("ix_message_threads_student_id", "student_id"),
+        Index("ix_message_threads_participant_a", "participant_a_id"),
+        Index("ix_message_threads_participant_b", "participant_b_id"),
+        Index("ix_message_threads_last_msg", "last_message_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    thread_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    student_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("students.id", ondelete="CASCADE"), nullable=True
+    )
+    participant_a_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    participant_b_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    subject: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    last_message_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class MessageAttachment(Base):
+    __tablename__ = "message_attachments"
+    __table_args__ = (Index("ix_message_attachments_message_id", "message_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    message_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("portal_messages.id", ondelete="CASCADE"), nullable=False
+    )
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    stored_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    uploaded_by: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class AIGeneration(Base):
+    __tablename__ = "ai_generations"
+    __table_args__ = (
+        CheckConstraint(
+            "generation_type IN ('advisor_report', 'student_report', 'outreach_message', 'support_plan')",
+            name="ck_ai_generations_type",
+        ),
+        CheckConstraint(
+            "status IN ('draft', 'approved', 'sent')",
+            name="ck_ai_generations_status",
+        ),
+        Index("ix_ai_generations_student_id", "student_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    student_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("students.id", ondelete="CASCADE"), nullable=True
+    )
+    created_by: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    generation_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    model_used: Mapped[str] = mapped_column(String(100), nullable=False)
+    language: Mapped[str] = mapped_column(String(8), nullable=False, default="en")
+    draft_content: Mapped[str] = mapped_column(Text, nullable=False)
+    edited_content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
+    approved_by: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class AIChatMessage(Base):
+    __tablename__ = "ai_chat_messages"
+    __table_args__ = (Index("ix_ai_chat_messages_user_id", "user_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    student_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("students.id", ondelete="CASCADE"), nullable=True
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    crisis_flagged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
     )

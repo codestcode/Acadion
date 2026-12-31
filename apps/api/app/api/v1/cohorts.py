@@ -244,13 +244,22 @@ async def upload_cohort_csv(
             errors=[CsvRowErrorRead(**e.to_dict()) for e in result.errors],
         )
 
+    from app.db.models import Major
+
+    majors_by_uci = {
+        int(m.uci_course_code): m.id
+        for m in db.scalars(select(Major).where(Major.uci_course_code.is_not(None))).all()
+    }
     for row in result.valid_rows:
         f = row.features.model_dump()
+        course_code = int(f["course"])
         student = Student(
             external_student_id=row.external_student_id,
             cohort_id=cohort.id,
+            advisor_id=current_user.id if current_user.role == "advisor" else None,
+            major_id=majors_by_uci.get(course_code),
             features=f,
-            course=int(f["course"]),
+            course=course_code,
             debtor=int(f["debtor"]),
             tuition_fees_up_to_date=int(f["tuition_fees_up_to_date"]),
             scholarship_holder=int(f["scholarship_holder"]),
@@ -389,6 +398,10 @@ def export_outreach_csv(
         .outerjoin(Prediction, Student.latest_prediction_id == Prediction.id)
         .where(Student.cohort_id == cohort.id, Student.deleted_at.is_(None))
     )
+    if current_user.role == "advisor":
+        stmt = stmt.where(Student.advisor_id == current_user.id)
+    elif current_user.role == "viewer":
+        raise AppError(code="FORBIDDEN", message="Students cannot export cohort data.", status_code=403)
     if risk_level:
         stmt = stmt.where(Prediction.risk_level == risk_level)
     stmt = stmt.order_by(Prediction.dropout_probability.desc().nullslast(), Student.external_student_id)

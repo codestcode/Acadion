@@ -311,10 +311,15 @@ def generate_student_feedback_pdf(
     story: list = []
 
     # Header banner with official ACADION brand mark
+    student_display = (
+        f"{student.full_name} ({student.external_student_id})"
+        if student.full_name
+        else student.external_student_id
+    )
     story.append(
         _build_header_banner(
             feedback.headline,
-            f"ACADION · {student.external_student_id} · {now_str}",
+            f"ACADION · {student_display} · {now_str}",
             styles,
             is_ar,
         )
@@ -323,6 +328,59 @@ def generate_student_feedback_pdf(
 
     # Friendly Opening Notice
     story.append(Paragraph(shape_text(feedback.opening_note), styles["body"]))
+    story.append(Spacer(1, 8))
+
+    # Academic Progress Summary Table (supportive factual overview — zero risk/model/finance)
+    f = student.features or {}
+    sem_rows = [
+        [
+            Paragraph(shape_text("الفصل الدراسي" if is_ar else "Semester"), styles["cell"]),
+            Paragraph(shape_text("المسجّلة" if is_ar else "Enrolled"), styles["cell"]),
+            Paragraph(shape_text("المجتازة" if is_ar else "Passed"), styles["cell"]),
+            Paragraph(shape_text("متوسط الدرجة" if is_ar else "Avg Grade"), styles["cell"]),
+            Paragraph(shape_text("نسبة الإنجاز" if is_ar else "Pass Rate"), styles["cell"]),
+        ],
+        [
+            Paragraph(shape_text("الفصل الأول" if is_ar else "Semester 1"), styles["cell"]),
+            Paragraph(str(int(f.get("cu_1st_sem_enrolled", 0))), styles["cell"]),
+            Paragraph(str(int(f.get("cu_1st_sem_approved", 0))), styles["cell"]),
+            Paragraph(f"{float(f.get('cu_1st_sem_grade', 0.0)):.1f} / 20", styles["cell"]),
+            Paragraph(f"{student.sem1_pass_rate * 100:.0f}%", styles["cell"]),
+        ],
+        [
+            Paragraph(shape_text("الفصل الثاني" if is_ar else "Semester 2"), styles["cell"]),
+            Paragraph(str(int(f.get("cu_2nd_sem_enrolled", 0))), styles["cell"]),
+            Paragraph(str(int(f.get("cu_2nd_sem_approved", 0))), styles["cell"]),
+            Paragraph(f"{float(f.get('cu_2nd_sem_grade', 0.0)):.1f} / 20", styles["cell"]),
+            Paragraph(f"{student.sem2_pass_rate * 100:.0f}%", styles["cell"]),
+        ],
+    ]
+    if is_ar:
+        sem_rows = [list(reversed(r)) for r in sem_rows]
+    sem_tbl = Table(sem_rows, colWidths=[34 * mm, 32 * mm, 32 * mm, 36 * mm, 40 * mm])
+    sem_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), PETROL_TINT),
+                ("GRID", (0, 0), (-1, -1), 0.4, BORDER_COLOR),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    story.append(
+        KeepTogether(
+            [
+                Paragraph(
+                    shape_text("ملخص تقدمك الأكاديمي" if is_ar else "Your Academic Progress Summary"),
+                    styles["h2"],
+                ),
+                sem_tbl,
+            ]
+        )
+    )
     story.append(Spacer(1, 10))
 
     # What is going well
@@ -492,10 +550,15 @@ def generate_advisor_report_pdf(
     story: list = []
 
     # Header
+    student_display = (
+        f"{student.full_name} ({student.external_student_id})"
+        if student.full_name
+        else student.external_student_id
+    )
     title_text = (
-        f"تقرير المرشد الأكاديمي — {student.external_student_id}"
+        f"تقرير المرشد الأكاديمي — {student_display}"
         if is_ar
-        else f"Advisor Early-Warning Briefing — {student.external_student_id}"
+        else f"Advisor Early-Warning Briefing — {student_display}"
     )
     model_name = latest_prediction.model_name if latest_prediction else "N/A"
     model_ver = latest_prediction.model_version if latest_prediction else "1.0"
@@ -506,6 +569,15 @@ def generate_advisor_report_pdf(
     )
     story.append(_build_header_banner(title_text, sub_text, styles, is_ar))
     story.append(Spacer(1, 10))
+
+    if latest_prediction and getattr(latest_prediction, "limited_reliability", False):
+        rel_note = (
+            "تنبيه موثوقية محدودة: هذا الطالب ينتمي إلى تخصص جديد بدون بيانات تدريب تاريخية، لذا اعتمد النموذج على المتوسطات العامة للدفعة."
+            if is_ar
+            else f"Limited Reliability Notice: {latest_prediction.reliability_reason or 'Custom major without historical training data; overall baseline averages were used.'}"
+        )
+        story.append(Paragraph(shape_text(rel_note), styles["muted"]))
+        story.append(Spacer(1, 6))
 
     # Risk Summary Strip
     prob_pct = (

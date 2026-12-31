@@ -25,6 +25,7 @@ import {
   SimpleGrid,
   Stack,
   Text,
+  TextInput,
   Title,
   Tooltip,
   UnstyledButton,
@@ -208,6 +209,10 @@ export default function PredictStudentPage() {
   const resultScrollRef = React.useRef<HTMLDivElement>(null);
 
   const [saveModalOpen, setSaveModalOpen] = React.useState(false);
+  const [saveMode, setSaveMode] = React.useState<"new" | "existing">("new");
+  const [newStudentName, setNewStudentName] = React.useState("");
+  const [newStudentCode, setNewStudentCode] = React.useState("");
+  const [newStudentEmail, setNewStudentEmail] = React.useState("");
   const [targetStudentId, setTargetStudentId] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [openingCase, setOpeningCase] = React.useState(false);
@@ -409,7 +414,7 @@ export default function PredictStudentPage() {
   const sem2Pass = computePassRate(watched.cu_2nd_sem_approved, watched.cu_2nd_sem_enrolled);
   const studentSelectData = (studentsQuery.data?.items ?? []).map((s) => ({
     value: s.id,
-    label: `${s.external_student_id} — ${COURSE_LABELS[s.course] ?? `Course ${s.course}`}`,
+    label: `${s.full_name ? `${s.full_name} · ` : ""}${s.external_student_id} — ${COURSE_LABELS[s.course] ?? `Course ${s.course}`}`,
   }));
 
   return (
@@ -2143,39 +2148,128 @@ export default function PredictStudentPage() {
         </Grid.Col>
       </Grid>
 
-      {/* Modal to attach saved prediction to a cohort student */}
+      {/* Modal to create a new named student OR attach to an existing student */}
       <Modal
         opened={saveModalOpen}
         onClose={() => setSaveModalOpen(false)}
-        title={isAr ? "حفظ التقييم في سجل الطالب" : "Save prediction to student record"}
+        title={isAr ? "حفظ التقييم للطالب" : "Save prediction to student"}
       >
         <Stack gap="md">
-          <Text fz={13} c="var(--acadion-text-secondary)">
-            {isAr
-              ? "اختر طالباً من الدفعة الحالية لإضافة هذا التقييم إلى سجل الخطر الخاص به."
-              : "Select an existing cohort student to append this immutable prediction to their risk history."}
-          </Text>
-          <Select
-            label={isAr ? "سجل الطالب" : "Student record"}
-            placeholder={isAr ? "ابحث برقم الطالب..." : "Search by Student ID..."}
-            searchable
-            data={studentSelectData}
-            value={targetStudentId}
-            onChange={setTargetStudentId}
-            nothingFoundMessage={isAr ? "لا يوجد طلاب في الدفعات الحالية" : "No students available in current cohorts"}
+          <SegmentedControl
+            fullWidth
+            value={saveMode}
+            onChange={(v) => setSaveMode(v as "new" | "existing")}
+            data={[
+              { value: "new", label: isAr ? "إضافة طالب جديد باسمه" : "Add as New Student" },
+              { value: "existing", label: isAr ? "ربط بطالب موجود" : "Existing Student" },
+            ]}
           />
-          <Group justify="flex-end" gap="xs">
-            <Button variant="default" onClick={() => setSaveModalOpen(false)}>
-              {isAr ? "إلغاء" : "Cancel"}
-            </Button>
-            <Button
-              disabled={!targetStudentId}
-              loading={saving}
-              onClick={handleSavePrediction}
-            >
-              {isAr ? "حفظ التقييم" : "Save prediction"}
-            </Button>
-          </Group>
+
+          {saveMode === "new" ? (
+            <Stack gap="sm">
+              <Text fz={13} c="var(--acadion-text-secondary)">
+                {isAr
+                  ? "أدخل اسم الطالب (ورقمه اختيارياً) لإضافته للنظام وحفظ نتيجة التقييم في ملفه مباشرة."
+                  : "Enter the student's name (and optional code/email) to add them to ACADION and save this prediction."}
+              </Text>
+              <TextInput
+                label={isAr ? "اسم الطالب الكامل" : "Student Full Name"}
+                placeholder={isAr ? "مثال: يوسف منصور" : "e.g. Youssef Mansour"}
+                required
+                value={newStudentName}
+                onChange={(e) => setNewStudentName(e.currentTarget.value)}
+              />
+              <TextInput
+                label={isAr ? "كود الطالب (اختياري — يُولّد تلقائياً)" : "Student Code (optional — auto-generated)"}
+                placeholder="STU-26-0301"
+                value={newStudentCode}
+                onChange={(e) => setNewStudentCode(e.currentTarget.value)}
+              />
+              <TextInput
+                label={isAr ? "البريد الإلكتروني (اختياري)" : "Email (optional)"}
+                placeholder="student@university.edu"
+                value={newStudentEmail}
+                onChange={(e) => setNewStudentEmail(e.currentTarget.value)}
+              />
+              <Group justify="flex-end" gap="xs">
+                <Button variant="default" onClick={() => setSaveModalOpen(false)}>
+                  {isAr ? "إلغاء" : "Cancel"}
+                </Button>
+                <Button
+                  disabled={!newStudentName.trim()}
+                  loading={saving}
+                  onClick={async () => {
+                    if (!newStudentName.trim()) return;
+                    setSaving(true);
+                    try {
+                      const created = await apiRequest<{
+                        student_id: string;
+                        external_student_id: string;
+                        full_name: string;
+                      }>("/api/v1/students/with-prediction", {
+                        method: "POST",
+                        body: {
+                          full_name: newStudentName.trim(),
+                          external_student_id: newStudentCode.trim() || undefined,
+                          email: newStudentEmail.trim() || undefined,
+                          model: activeModel,
+                          features: watched,
+                        },
+                      });
+                      notifications.show({
+                        title: isAr ? "تمت إضافة الطالب وحفظ التقييم" : "Student added & prediction saved",
+                        message: `${created.full_name} (${created.external_student_id})`,
+                        color: "teal",
+                      });
+                      setNewStudentName("");
+                      setNewStudentCode("");
+                      setNewStudentEmail("");
+                      setSaveModalOpen(false);
+                    } catch (err) {
+                      notifications.show({
+                        title: isAr ? "تعذّر الحفظ" : "Could not save student",
+                        message: err instanceof ApiError ? err.message : "Request failed",
+                        color: "red",
+                      });
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                >
+                  {isAr ? "إضافة وحفظ التقييم" : "Add Student & Save"}
+                </Button>
+              </Group>
+            </Stack>
+          ) : (
+            <Stack gap="sm">
+              <Text fz={13} c="var(--acadion-text-secondary)">
+                {isAr
+                  ? "اختر طالباً من الدفعة الحالية لإضافة هذا التقييم إلى سجل الخطر الخاص به."
+                  : "Select an existing cohort student to append this immutable prediction to their risk history."}
+              </Text>
+              <Select
+                label={isAr ? "سجل الطالب" : "Student record"}
+                placeholder={isAr ? "ابحث بالاسم أو كود الطالب..." : "Search by Name or Student Code..."}
+                searchable
+                data={studentSelectData}
+                value={targetStudentId}
+                onChange={setTargetStudentId}
+                nothingFoundMessage={isAr ? "لا يوجد طلاب في الدفعات الحالية" : "No students available in current cohorts"}
+              />
+              <Group justify="flex-end" gap="xs">
+                <Button variant="default" onClick={() => setSaveModalOpen(false)}>
+                  {isAr ? "إلغاء" : "Cancel"}
+                </Button>
+                <Button
+                  disabled={!targetStudentId}
+                  loading={saving}
+                  onClick={handleSavePrediction}
+                >
+                  {isAr ? "حفظ التقييم" : "Save prediction"}
+                </Button>
+              </Group>
+            </Stack>
+          )}
         </Stack>
       </Modal>
     </AppShell>

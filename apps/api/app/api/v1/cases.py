@@ -3,11 +3,11 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_accessible_cohort_ids, get_current_user, require_roles
+from app.api.deps import assert_staff_can_access_student, get_accessible_cohort_ids, get_current_user, require_roles
 from app.core.errors import AppError
 from app.db.base import utcnow
 from app.db.models import Case, CaseEvent, CaseNote, Cohort, Prediction, Student, User
@@ -47,6 +47,7 @@ def _serialize_case(
         id=case.id,
         student_id=case.student_id,
         student_external_id=student.external_student_id,
+        student_full_name=student.full_name,
         student_course=student.course,
         cohort_id=student.cohort_id,
         status=case.status,  # type: ignore[arg-type]
@@ -72,9 +73,7 @@ def _get_accessible_case(db: Session, case_id: str, user: User) -> tuple[Case, S
     student = db.get(Student, case.student_id)
     if student is None or student.deleted_at is not None:
         raise AppError(code="CASE_NOT_FOUND", message="Case not found.", status_code=404)
-    allowed = set(get_accessible_cohort_ids(db, user))
-    if student.cohort_id not in allowed:
-        raise AppError(code="FORBIDDEN", message="You do not have access to this case.", status_code=403)
+    assert_staff_can_access_student(db, user, student)
     return case, student
 
 
@@ -134,13 +133,10 @@ def list_cases(
     due_before: date | None = Query(default=None),
     overdue: bool = Query(default=False),
     is_demo: bool | None = Query(default=None),
-    current_user: User = Depends(get_current_user),
+    search: str | None = Query(default=None, max_length=80),
+    current_user: User = Depends(require_roles("admin", "advisor")),
     db: Session = Depends(get_db),
 ) -> list[CaseRead]:
-    allowed = get_accessible_cohort_ids(db, current_user)
-    if not allowed:
-        return []
-
     stmt = (
         select(Case, Student, Prediction, User)
         .join(Student, Case.student_id == Student.id)
@@ -148,12 +144,13 @@ def list_cases(
         .outerjoin(Prediction, Student.latest_prediction_id == Prediction.id)
         .outerjoin(User, Case.assignee_id == User.id)
         .where(
-            Student.cohort_id.in_(allowed),
             Student.deleted_at.is_(None),
             Cohort.deleted_at.is_(None),
         )
         .order_by(Case.updated_at.desc())
     )
+    if current_user.role == "advisor":
+        stmt = stmt.where(Student.advisor_id == current_user.id)
 
     if status:
         stmt = stmt.where(Case.status == status)
@@ -163,6 +160,14 @@ def list_cases(
         stmt = stmt.where(Student.cohort_id == cohort_id)
     if is_demo is not None:
         stmt = stmt.where(Cohort.is_demo == is_demo)
+    if search:
+        pattern = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Student.external_student_id.ilike(pattern),
+                Student.full_name.ilike(pattern),
+            )
+        )
     if due_before:
         stmt = stmt.where(Case.due_date.is_not(None), Case.due_date <= due_before)
     if overdue:
@@ -186,9 +191,7 @@ def create_case(
     if student is None or student.deleted_at is not None:
         raise AppError(code="STUDENT_NOT_FOUND", message="Student not found.", status_code=404)
 
-    allowed = set(get_accessible_cohort_ids(db, current_user))
-    if student.cohort_id not in allowed:
-        raise AppError(code="FORBIDDEN", message="Student cohort not accessible.", status_code=403)
+    assert_staff_can_access_student(db, current_user, student)
 
     if payload.assignee_id and db.get(User, payload.assignee_id) is None:
         raise AppError(code="ASSIGNEE_NOT_FOUND", message="Assignee user not found.", status_code=404)
@@ -233,7 +236,10 @@ def bulk_create_cases(
 
     for sid in dict.fromkeys(payload.student_ids):
         student = db.get(Student, sid)
-        if student is None or student.deleted_at is not None or student.cohort_id not in allowed:
+        if student is None or student.deleted_at is not None:
+            skipped.append(sid)
+            continue
+        if current_user.role == "advisor" and student.advisor_id != current_user.id:
             skipped.append(sid)
             continue
 

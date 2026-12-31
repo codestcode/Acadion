@@ -41,26 +41,34 @@ import {
   IconAlertCircle,
   IconBell,
   IconBriefcase,
+  IconCalendarEvent,
   IconChartBar,
+  IconChecklist,
   IconChevronLeft,
   IconChevronRight,
   IconDatabase,
   IconDotsVertical,
   IconEyeOff,
   IconFolders,
+  IconHeartHandshake,
+  IconHistory,
   IconInfoCircle,
   IconLanguage,
   IconLayoutDashboard,
   IconLogout,
+  IconMail,
   IconMoon,
   IconPresentation,
   IconRefresh,
+  IconScale,
+  IconSchool,
   IconSearch,
   IconSettings,
-  IconShield,
+  IconSparkles,
   IconSun,
   IconUpload,
   IconUserCheck,
+  IconUsers,
 } from "@tabler/icons-react";
 import { apiRequest, ApiError } from "@/lib/api";
 import { getCourseLabel, getRoleLabel } from "@/lib/labels";
@@ -100,6 +108,38 @@ const NAV_GROUPS: NavGroup[] = [
         icon: IconLayoutDashboard,
         studentOnly: true,
       },
+      {
+        labelKey: "navOverview",
+        customLabel: "Tasks & Goals",
+        customLabelAr: "المهام والأهداف",
+        href: "/student-portal/tasks",
+        icon: IconChecklist,
+        studentOnly: true,
+      },
+      {
+        labelKey: "navOverview",
+        customLabel: "Meetings & Help",
+        customLabelAr: "المواعيد والمساعدة",
+        href: "/student-portal/meetings",
+        icon: IconCalendarEvent,
+        studentOnly: true,
+      },
+      {
+        labelKey: "navOverview",
+        customLabel: "AI Study Coach",
+        customLabelAr: "المساعد الدراسي",
+        href: "/student-portal/coach",
+        icon: IconSparkles,
+        studentOnly: true,
+      },
+      {
+        labelKey: "navOverview",
+        customLabel: "Wellbeing",
+        customLabelAr: "الرفاهية والدعم",
+        href: "/student-portal/wellbeing",
+        icon: IconHeartHandshake,
+        studentOnly: true,
+      },
       { labelKey: "navCohorts", href: "/cohorts", icon: IconFolders, staffOnly: true },
       { labelKey: "navBatch", href: "/batch", icon: IconUpload, staffOnly: true },
     ],
@@ -109,6 +149,13 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { labelKey: "navPredict", href: "/predict", icon: IconUserCheck, staffOnly: true },
       { labelKey: "navCases", href: "/cases", icon: IconBriefcase, staffOnly: true },
+      {
+        labelKey: "navCases",
+        customLabel: "Messages",
+        customLabelAr: "الرسائل",
+        href: "/messages",
+        icon: IconMail,
+      },
     ],
   },
   {
@@ -130,14 +177,44 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         labelKey: "navAdmin",
+        customLabel: "Majors & Assignments",
+        customLabelAr: "التخصصات والتوزيع",
+        href: "/admin/majors",
+        icon: IconSchool,
+        adminOnly: true,
+      },
+      {
+        labelKey: "navAdmin",
+        customLabel: "Users & Access",
+        customLabelAr: "المستخدمون والصلاحيات",
+        href: "/admin/users",
+        icon: IconUsers,
+        adminOnly: true,
+      },
+      {
+        labelKey: "navAdmin",
+        customLabel: "Workload & Fairness",
+        customLabelAr: "العبء والعدالة",
+        href: "/admin/operations",
+        icon: IconScale,
+        adminOnly: true,
+      },
+      {
+        labelKey: "navAdmin",
+        customLabel: "Audit Log",
+        customLabelAr: "سجل التدقيق",
+        href: "/admin/audit",
+        icon: IconHistory,
+        adminOnly: true,
+      },
+      {
+        labelKey: "navAdmin",
         customLabel: "Settings",
         customLabelAr: "الإعدادات",
         href: "/settings",
         icon: IconSettings,
         staffOnly: true,
       },
-      { labelKey: "navAdmin", href: "/admin", icon: IconShield, adminOnly: true },
-      { labelKey: "navAbout", href: "/about", icon: IconInfoCircle },
     ],
   },
 ];
@@ -229,7 +306,18 @@ export function AppShell({
   React.useEffect(() => {
     if (!allowUnauthenticated && !loading && !user) {
       router.replace("/login");
-    } else if (user?.role === "viewer" && (pathname === "/" || pathname === "/overview")) {
+    } else if (
+      user?.role === "viewer" &&
+      (pathname === "/" ||
+        pathname === "/overview" ||
+        pathname.startsWith("/admin") ||
+        pathname.startsWith("/cases") ||
+        pathname.startsWith("/cohorts") ||
+        pathname.startsWith("/batch") ||
+        pathname.startsWith("/predict") ||
+        pathname.startsWith("/models") ||
+        pathname.startsWith("/students"))
+    ) {
       router.replace("/student-portal");
     }
   }, [allowUnauthenticated, loading, user, router, pathname]);
@@ -271,7 +359,9 @@ export function AppShell({
 
     const studentItems: SpotlightActionData[] = (studentLookupQuery.data?.items ?? []).map((st) => ({
       id: `student-${st.id}`,
-      label: maskStudentId(st.external_student_id, maskIds),
+      label: st.full_name
+        ? `${st.full_name} (${maskStudentId(st.external_student_id, maskIds)})`
+        : maskStudentId(st.external_student_id, maskIds),
       description: `${getCourseLabel(st.course)}${
         st.latest_prediction
           ? ` · ${formatPct(st.latest_prediction.dropout_probability, 0)} risk`

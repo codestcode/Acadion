@@ -62,6 +62,7 @@ class CaseRead(BaseModel):
     id: str
     student_id: str
     student_external_id: str
+    student_full_name: str | None = None
     student_course: int
     cohort_id: str
     status: CaseStatus

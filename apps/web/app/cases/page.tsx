@@ -19,6 +19,7 @@ import {
   Stack,
   Switch,
   Text,
+  TextInput,
   Title,
 } from "@mantine/core";
 import { DataTable } from "mantine-datatable";
@@ -29,6 +30,7 @@ import {
   IconGripVertical,
   IconPrinter,
   IconRefresh,
+  IconSearch,
 } from "@tabler/icons-react";
 import { apiRequest } from "@/lib/api";
 import { getCourseLabel } from "@/lib/labels";
@@ -51,6 +53,7 @@ export default function CasesPage() {
   const isAr = locale === "ar";
 
   const [view, setView] = React.useState<"kanban" | "table">("kanban");
+  const [search, setSearch] = React.useState("");
   const [assigneeFilter, setAssigneeFilter] = React.useState("");
   const [overdueOnly, setOverdueOnly] = React.useState(false);
   const [activeCaseId, setActiveCaseId] = React.useState<string | null>(null);
@@ -62,12 +65,13 @@ export default function CasesPage() {
   });
 
   const casesQuery = useQuery<CaseRead[]>({
-    queryKey: ["cases", demoMode, assigneeFilter, overdueOnly],
+    queryKey: ["cases", demoMode, assigneeFilter, overdueOnly, search],
     queryFn: () => {
       const params = new URLSearchParams();
       params.set("is_demo", String(demoMode));
       if (assigneeFilter) params.set("assignee_id", assigneeFilter);
       if (overdueOnly) params.set("overdue", "true");
+      if (search.trim()) params.set("search", search.trim());
       return apiRequest<CaseRead[]>(`/api/v1/cases?${params.toString()}`);
     },
     enabled: Boolean(user),
@@ -87,6 +91,14 @@ export default function CasesPage() {
         description={t("casesDesc")}
         action={
           <>
+            <TextInput
+              aria-label="Search cases by student name or code"
+              w={220}
+              placeholder={isAr ? "ابحث باسم الطالب أو الكود..." : "Search name or code..."}
+              leftSection={<IconSearch size={14} />}
+              value={search}
+              onChange={(e) => setSearch(e.currentTarget.value)}
+            />
             <Select
               aria-label="Filter by assignee"
               w={200}
@@ -190,9 +202,16 @@ export default function CasesPage() {
                       <Group justify="space-between" gap={4} wrap="nowrap">
                         <Group gap={4} wrap="nowrap">
                           <IconGripVertical size={13} color="var(--acadion-text-secondary)" />
-                          <Text ff="monospace" fz={12} fw={600}>
-                            {maskStudentId(c.student_external_id, maskIds)}
-                          </Text>
+                          <Box>
+                            {c.student_full_name && (
+                              <Text fz={12} fw={600} truncate maw={140}>
+                                {c.student_full_name}
+                              </Text>
+                            )}
+                            <Text ff="monospace" fz={11} c={c.student_full_name ? "dimmed" : undefined} fw={c.student_full_name ? 500 : 600}>
+                              {maskStudentId(c.student_external_id, maskIds)}
+                            </Text>
+                          </Box>
                         </Group>
                         {c.current_risk !== null && (
                           <Text ff="monospace" fz={12} fw={600} className="tabular-nums">

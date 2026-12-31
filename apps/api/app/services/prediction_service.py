@@ -13,6 +13,32 @@ from app.ml.inference import (
 )
 from app.ml.model_loader import ModelRegistry, registry
 
+KNOWN_UCI_COURSE_CODES: frozenset[int] = frozenset(
+    {
+        33,
+        171,
+        8014,
+        9003,
+        9070,
+        9085,
+        9119,
+        9130,
+        9147,
+        9238,
+        9254,
+        9500,
+        9556,
+        9670,
+        9773,
+        9853,
+        9991,
+    }
+)
+UNSEEN_MAJOR_SENTINEL_CODE = 0
+CUSTOM_MAJOR_RELIABILITY_REASON = (
+    "Custom major without historical UCI training data; overall baseline averages were used."
+)
+
 MODEL_ALIASES: dict[str, str] = {
     "lightgbm": "lightgbm",
     "ensemble": "ensemble",
@@ -105,12 +131,27 @@ class PredictionService:
         return self._registry.get(key)
 
     def predict(self, model_name: str, features: StudentFeaturesRequest) -> dict[str, Any]:
-        """Run verified inference for a single student and model."""
+        """Run verified inference for a single student and model.
+
+        If the student's course/major code is not in the 17 UCI training majors,
+        pass sentinel code 0 so feature engineering cleanly falls back to
+        overall_averages and encoders use unknown-category handling (never faking stats).
+        """
         key = self.normalize_model_name(model_name)
         if not self._registry.is_loaded(key):
             raise ModelNotLoadedError(f"Model '{key}' is not loaded.")
+        uci_record = features.to_uci_record()
+        raw_course = int(features.course)
+        limited_reliability = raw_course not in KNOWN_UCI_COURSE_CODES
+        if limited_reliability:
+            uci_record["Course"] = UNSEEN_MAJOR_SENTINEL_CODE
         predictor = _PREDICTORS[key]
-        return predictor(features.to_uci_record(), self._registry.get(key))
+        result = predictor(uci_record, self._registry.get(key))
+        result["limited_reliability"] = limited_reliability
+        result["reliability_reason"] = (
+            CUSTOM_MAJOR_RELIABILITY_REASON if limited_reliability else None
+        )
+        return result
 
     def predict_all(self, features: StudentFeaturesRequest) -> list[dict[str, Any]]:
         """Run all 4 All-Students servable models on the same student."""

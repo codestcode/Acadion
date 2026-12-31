@@ -378,6 +378,7 @@ def get_professor_workload(
         {
             "id": s.id,
             "external_student_id": s.external_student_id,
+            "full_name": s.full_name,
             "course": s.course,
             "risk_level": pred.risk_level if pred else None,
             "dropout_probability": pred.dropout_probability if pred else None,

@@ -50,6 +50,8 @@ import { InterventionTag } from "@/components/acadion/intervention-tag";
 import { RiskBadge } from "@/components/acadion/risk-badge";
 import { RiskGauge } from "@/components/acadion/risk-gauge";
 import { WhatIfPanel } from "@/components/features/what-if-panel";
+import { ProfessorAiPanel } from "@/components/features/professor-ai-panel";
+import { ProfessorWorkspacePanel } from "@/components/features/professor-workspace-panel";
 import type {
   CaseDetail,
   CaseStatus,
@@ -251,13 +253,30 @@ export default function StudentDetailPage() {
 
         {student && (
           <>
+            {latest?.limited_reliability && (
+              <Alert color="orange" variant="light" icon={<IconAlertCircle size={16} />} title={isAr ? "موثوقية محدودة للتنبؤ" : "Limited prediction reliability"}>
+                <Text fz={13}>
+                  {isAr
+                    ? "هذا التخصص جديد ولا يحتوي على بيانات تدريب تاريخية، لذا اعتمد النموذج على المتوسطات العامة للدفعة دون اختلاق إحصائيات خاصة بالتخصص."
+                    : latest.reliability_reason || "This custom major has no historical training data; overall baseline averages were used."}
+                </Text>
+              </Alert>
+            )}
+
             {/* Header Card */}
             <Card className="acadion-hero-card" data-tint={latest?.risk_level ?? "brand"}>
               <Group justify="space-between" align="center" wrap="wrap" gap="lg">
                 <Stack gap="xs">
                   <Group gap="sm" wrap="wrap">
-                    <Title order={1} ff="monospace" fz={22}>
-                      {maskStudentId(student.external_student_id, maskIds)}
+                    <Title order={1} fz={22}>
+                      {student.full_name
+                        ? `${student.full_name} `
+                        : ""}
+                      <Text span ff="monospace" fz={student.full_name ? 16 : 22} c={student.full_name ? "dimmed" : undefined}>
+                        {student.full_name
+                          ? `(${maskStudentId(student.external_student_id, maskIds)})`
+                          : maskStudentId(student.external_student_id, maskIds)}
+                      </Text>
                     </Title>
                     {latest && (
                       <RiskBadge
@@ -338,6 +357,14 @@ export default function StudentDetailPage() {
                 <Tabs.Tab value="compare">{isAr ? "مقارنة النماذج" : "Model comparison"}</Tabs.Tab>
                 <Tabs.Tab value="case">{isAr ? "الملاحظات وحالة المتابعة" : "Notes & case"}</Tabs.Tab>
                 <Tabs.Tab value="simulate">{isAr ? "جرّب سيناريو" : "Simulate"}</Tabs.Tab>
+                {canWrite && (
+                  <Tabs.Tab value="workspace">
+                    {isAr ? "المهام والمواعيد والدعم" : "Tasks, Slots & Support"}
+                  </Tabs.Tab>
+                )}
+                {canWrite && (
+                  <Tabs.Tab value="ai">{isAr ? "المساعد الذكي (مسودات)" : "AI Drafts"}</Tabs.Tab>
+                )}
               </Tabs.List>
 
               <Tabs.Panel value="summary">
@@ -748,6 +775,18 @@ export default function StudentDetailPage() {
                   )}
                 </Box>
               </Tabs.Panel>
+
+              {canWrite && (
+                <Tabs.Panel value="workspace">
+                  <ProfessorWorkspacePanel studentId={student.id} />
+                </Tabs.Panel>
+              )}
+
+              {canWrite && (
+                <Tabs.Panel value="ai">
+                  <ProfessorAiPanel studentId={student.id} />
+                </Tabs.Panel>
+              )}
             </Tabs>
           </>
         )}

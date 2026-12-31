@@ -12,12 +12,15 @@ import {
   Divider,
   Grid,
   Group,
+  Modal,
   Progress,
   SimpleGrid,
   Skeleton,
   Stack,
   Table,
   Text,
+  Textarea,
+  TextInput,
   Timeline,
   Title,
 } from "@mantine/core";
@@ -33,7 +36,9 @@ import {
   IconExternalLink,
   IconFileTypePdf,
   IconMail,
+  IconMessageForward,
   IconRefresh,
+  IconSend,
 } from "@tabler/icons-react";
 import { apiDownloadFile, apiRequest, ApiError } from "@/lib/api";
 import { EmailFeedbackModal } from "@/components/features/email-feedback-modal";
@@ -214,6 +219,81 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
   const [openingCase, setOpeningCase] = React.useState(false);
   const [downloadingPdf, setDownloadingPdf] = React.useState<"advisor" | "student" | null>(null);
   const [emailModalRole, setEmailModalRole] = React.useState<"student" | "advisor" | null>(null);
+  const [inAppRole, setInAppRole] = React.useState<"student" | "advisor" | null>(null);
+  const [inAppLoading, setInAppLoading] = React.useState(false);
+  const [inAppSending, setInAppSending] = React.useState(false);
+  const [inAppSubject, setInAppSubject] = React.useState("");
+  const [inAppMessage, setInAppMessage] = React.useState("");
+  const [inAppPdfName, setInAppPdfName] = React.useState("");
+  const [inAppRecipientName, setInAppRecipientName] = React.useState("");
+  const [inAppHasAccount, setInAppHasAccount] = React.useState(true);
+
+  const openInAppModal = async (role: "student" | "advisor") => {
+    setInAppRole(role);
+    setInAppLoading(true);
+    try {
+      const preview = await apiRequest<{
+        recipient_name: string;
+        has_recipient_account: boolean;
+        subject: string;
+        message: string;
+        pdf_filename: string;
+      }>(`/api/v1/reports/students/${studentId}/send-in-app/preview`, {
+        method: "POST",
+        body: { recipient_role: role, lang: isAr ? "ar" : "en" },
+      });
+      setInAppRecipientName(preview.recipient_name);
+      setInAppHasAccount(preview.has_recipient_account);
+      setInAppSubject(preview.subject);
+      setInAppMessage(preview.message);
+      setInAppPdfName(preview.pdf_filename);
+    } catch (err) {
+      setInAppRole(null);
+      notifications.show({
+        title: isAr ? "تعذّر تجهيز الرسالة" : "Could not prepare in-app report",
+        message: err instanceof ApiError ? err.message : "Request failed.",
+        color: "red",
+      });
+    } finally {
+      setInAppLoading(false);
+    }
+  };
+
+  const handleSendInApp = async () => {
+    if (!inAppRole || !inAppMessage.trim()) return;
+    setInAppSending(true);
+    try {
+      const res = await apiRequest<{ recipient_name: string; pdf_filename: string }>(
+        `/api/v1/reports/students/${studentId}/send-in-app`,
+        {
+          method: "POST",
+          body: {
+            recipient_role: inAppRole,
+            subject: inAppSubject.trim(),
+            message: inAppMessage.trim(),
+            lang: isAr ? "ar" : "en",
+          },
+        }
+      );
+      notifications.show({
+        title: isAr ? "تم إرسال التقرير داخل المنصة" : "Report sent in Messages",
+        message: isAr
+          ? `تم إرسال الرسالة ومرفق ${res.pdf_filename} إلى ${res.recipient_name}.`
+          : `Sent message + attached ${res.pdf_filename} to ${res.recipient_name}.`,
+        color: "teal",
+      });
+      setInAppRole(null);
+      queryClient.invalidateQueries({ queryKey: ["messaging-threads"] });
+    } catch (err) {
+      notifications.show({
+        title: isAr ? "تعذّر الإرسال" : "Send failed",
+        message: err instanceof ApiError ? err.message : "Could not send in-app report.",
+        color: "red",
+      });
+    } finally {
+      setInAppSending(false);
+    }
+  };
   const [copied, setCopied] = React.useState(false);
   const autoPrintedRef = React.useRef(false);
 
@@ -489,8 +569,11 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
                 <CaseStatusPill status={student.active_case_status} />
               )}
             </Group>
-            <Title order={1} fz={22} fw={600} ff="monospace">
-              {displayId}
+            <Title order={1} fz={22} fw={600}>
+              {student.full_name ? `${student.full_name} ` : ""}
+              <Text span ff="monospace" fz={student.full_name ? 16 : 22} c={student.full_name ? "dimmed" : undefined}>
+                {student.full_name ? `(${displayId})` : displayId}
+              </Text>
             </Title>
             <Text fz={13} c="var(--acadion-text-secondary)" mt={4}>
               {getCourseLabel(student.course, locale)} ·{" "}
@@ -553,6 +636,23 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
             </Button>
             {canWrite && (
               <>
+                <Button
+                  size="xs"
+                  color="teal"
+                  leftSection={<IconMessageForward size={14} />}
+                  onClick={() => void openInAppModal("student")}
+                >
+                  {isAr ? "إرسال للطالب داخل المنصة" : "Send in App → Student"}
+                </Button>
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="blue"
+                  leftSection={<IconMessageForward size={14} />}
+                  onClick={() => void openInAppModal("advisor")}
+                >
+                  {isAr ? "إرسال للمرشد داخل المنصة" : "Send in App → Advisor"}
+                </Button>
                 <Button
                   size="xs"
                   variant="light"
@@ -1062,6 +1162,83 @@ export function StudentReportView({ studentId, compactDrawer = false }: StudentR
           recipientRole={emailModalRole}
         />
       )}
+
+      <Modal
+        opened={Boolean(inAppRole)}
+        onClose={() => setInAppRole(null)}
+        size="lg"
+        title={
+          inAppRole === "student"
+            ? isAr
+              ? "إرسال التقرير وخطة العمل للطالب داخل المنصة"
+              : "Send Report & Action Plan to Student (In-App)"
+            : isAr
+              ? "إرسال التقرير المفصّل للمرشد داخل المنصة"
+              : "Send Detailed Report to Advisor (In-App)"
+        }
+      >
+        {inAppLoading ? (
+          <Stack gap="sm">
+            <Skeleton height={36} />
+            <Skeleton height={200} />
+          </Stack>
+        ) : (
+          <Stack gap="sm">
+            {!inAppHasAccount && inAppRole === "student" && (
+              <Alert color="orange" variant="light">
+                {isAr
+                  ? "لا يملك هذا الطالب حساب بوابة مفعّل بعد. أنشئ له حساب طالب أولاً أو أرسل التقرير عبر البريد."
+                  : "This student does not have an active portal account yet. Create a student account first or send via email."}
+              </Alert>
+            )}
+            <Group justify="space-between" wrap="wrap">
+              <Text size="xs" c="dimmed">
+                {isAr ? "المستلم:" : "Recipient:"}{" "}
+                <Text span fw={600} c="var(--acadion-text)">
+                  {inAppRecipientName}
+                </Text>
+              </Text>
+              <Badge size="sm" variant="light" color="teal" leftSection={<IconFileTypePdf size={12} />}>
+                {inAppPdfName}
+              </Badge>
+            </Group>
+            <TextInput
+              label={isAr ? "العنوان" : "Subject"}
+              value={inAppSubject}
+              onChange={(e) => setInAppSubject(e.currentTarget.value)}
+            />
+            <Textarea
+              label={
+                inAppRole === "student"
+                  ? isAr
+                    ? "الرسالة وخطة العمل ورابط التقرير (قابلة للتعديل)"
+                    : "Message, Action Plan & Report Link (editable)"
+                  : isAr
+                    ? "ملخص التقرير ورابط صفحة الطالب (قابل للتعديل)"
+                    : "Advisor Summary & Report Link (editable)"
+              }
+              minRows={10}
+              autosize
+              value={inAppMessage}
+              onChange={(e) => setInAppMessage(e.currentTarget.value)}
+            />
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => setInAppRole(null)}>
+                {isAr ? "إلغاء" : "Cancel"}
+              </Button>
+              <Button
+                color="teal"
+                leftSection={<IconSend size={14} />}
+                loading={inAppSending}
+                disabled={!inAppHasAccount || !inAppMessage.trim()}
+                onClick={() => void handleSendInApp()}
+              >
+                {isAr ? "إرسال الآن داخل الرسائل" : "Send in App Now"}
+              </Button>
+            </Group>
+          </Stack>
+        )}
+      </Modal>
     </Stack>
   );
 }

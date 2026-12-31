@@ -54,6 +54,8 @@ class EnrichedPredictionResponse(BaseModel):
     reasons: list[ReasonItem]
     interventions: list[InterventionItem]
     feature_contributions: list[FeatureContributionItem] | None = None
+    limited_reliability: bool = False
+    reliability_reason: str | None = None
     saved: bool = False
     created_at: datetime | None = None
 

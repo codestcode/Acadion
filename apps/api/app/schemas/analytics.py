@@ -50,6 +50,7 @@ class AnalyticsOverviewResponse(BaseModel):
 class StudentTrendItem(BaseModel):
     student_id: str
     external_student_id: str
+    full_name: str | None = None
     course: int
     first_probability: float
     latest_probability: float
@@ -71,6 +72,7 @@ class AnalyticsTrendsResponse(BaseModel):
 class ConstellationPoint(BaseModel):
     student_id: str
     external_student_id: str
+    full_name: str | None = None
     course: int
     dropout_probability: float
     risk_level: str
