@@ -694,7 +694,7 @@ def download_task_submission(
 
 class HelpRequestCreate(BaseModel):
     category: Literal["academic", "financial", "personal"]
-    message: str = Field(min_length=5, max_length=2000)
+    message: str = Field(min_length=1, max_length=2000)
 
 
 class HelpRequestUpdate(BaseModel):
@@ -764,16 +764,57 @@ def list_help_requests(
         stmt = select(HelpRequest)
 
     rows = list(db.scalars(stmt.order_by(HelpRequest.created_at.desc()).limit(50)).all())
+    st_ids = {r.student_id for r in rows}
+    st_map = (
+        {s.id: s for s in db.scalars(select(Student).where(Student.id.in_(st_ids))).all()}
+        if st_ids
+        else {}
+    )
     return [
         {
             "id": r.id,
             "student_id": r.student_id,
+            "student_external_id": st_map[r.student_id].external_student_id if r.student_id in st_map else "",
+            "student_full_name": st_map[r.student_id].full_name if r.student_id in st_map else None,
             "category": r.category,
             "message": r.message,
             "status": r.status,
             "created_at": r.created_at.isoformat(),
         }
         for r in rows
+    ]
+
+
+@router.get("/wellbeing/shared")
+def list_shared_wellbeing(
+    current_user: User = Depends(require_roles("admin", "advisor")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    """Return ONLY wellbeing check-ins that students explicitly opted to share with their advisor."""
+    stmt = (
+        select(WellbeingCheckin, Student)
+        .join(Student, WellbeingCheckin.student_id == Student.id)
+        .where(
+            WellbeingCheckin.shared_with_advisor.is_(True),
+            Student.deleted_at.is_(None),
+        )
+    )
+    if current_user.role == "advisor":
+        stmt = stmt.where(Student.advisor_id == current_user.id)
+
+    rows = db.execute(stmt.order_by(WellbeingCheckin.created_at.desc()).limit(100)).all()
+    return [
+        {
+            "id": w.id,
+            "student_id": st.id,
+            "student_external_id": st.external_student_id,
+            "student_full_name": st.full_name,
+            "mood_score": w.mood_score,
+            "stress_level": w.stress_level,
+            "note": w.note,
+            "created_at": w.created_at.isoformat(),
+        }
+        for w, st in rows
     ]
 
 

@@ -151,6 +151,22 @@ const NAV_GROUPS: NavGroup[] = [
       { labelKey: "navCases", href: "/cases", icon: IconBriefcase, staffOnly: true },
       {
         labelKey: "navCases",
+        customLabel: "Meetings & Slots",
+        customLabelAr: "المواعيد وساعات المكتب",
+        href: "/meetings",
+        icon: IconCalendarEvent,
+        staffOnly: true,
+      },
+      {
+        labelKey: "navCases",
+        customLabel: "Wellbeing & Help",
+        customLabelAr: "الرفاهية وطلبات الدعم",
+        href: "/support",
+        icon: IconHeartHandshake,
+        staffOnly: true,
+      },
+      {
+        labelKey: "navCases",
         customLabel: "Messages",
         customLabelAr: "الرسائل",
         href: "/messages",

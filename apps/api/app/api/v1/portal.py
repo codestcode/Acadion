@@ -129,8 +129,8 @@ class WellbeingCreate(BaseModel):
 
 
 class CourseHelpCreate(BaseModel):
-    topic: str = Field(min_length=2, max_length=160)
-    details: str = Field(min_length=5, max_length=2000)
+    topic: str = Field(min_length=1, max_length=160)
+    details: str = Field(min_length=1, max_length=2000)
 
 
 class ProfessorSettingsUpdate(BaseModel):
@@ -665,15 +665,34 @@ def list_meetings(
         student = _require_linked_student(db, current_user)
         stmt = select(Meeting).where(Meeting.student_id == student.id)
     elif current_user.role == "advisor":
-        stmt = select(Meeting).where(Meeting.advisor_id == current_user.id)
+        stmt = (
+            select(Meeting)
+            .join(Student, Meeting.student_id == Student.id)
+            .where(or_(Meeting.advisor_id == current_user.id, Student.advisor_id == current_user.id))
+        )
     else:
         stmt = select(Meeting)
-    rows = list(db.scalars(stmt.order_by(Meeting.scheduled_for.asc()).limit(50)).all())
+    rows = list(db.scalars(stmt.order_by(Meeting.scheduled_for.desc()).limit(100)).all())
+    st_ids = {m.student_id for m in rows}
+    adv_ids = {m.advisor_id for m in rows if m.advisor_id}
+    st_map = (
+        {s.id: s for s in db.scalars(select(Student).where(Student.id.in_(st_ids))).all()}
+        if st_ids
+        else {}
+    )
+    adv_map = (
+        {u.id: u for u in db.scalars(select(User).where(User.id.in_(adv_ids))).all()}
+        if adv_ids
+        else {}
+    )
     return [
         {
             "id": m.id,
             "student_id": m.student_id,
+            "student_external_id": st_map[m.student_id].external_student_id if m.student_id in st_map else "",
+            "student_full_name": st_map[m.student_id].full_name if m.student_id in st_map else None,
             "advisor_id": m.advisor_id,
+            "advisor_name": adv_map[m.advisor_id].name if m.advisor_id in adv_map else None,
             "scheduled_for": m.scheduled_for.isoformat(),
             "duration_minutes": m.duration_minutes,
             "topic": m.topic,
