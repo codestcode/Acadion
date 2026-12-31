@@ -17,8 +17,13 @@ class UserCreateRequest(BaseModel):
 
 class UserUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
+    email: EmailStr | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=256)
     role: UserRole | None = None
     is_active: bool | None = None
+    office_hours: str | None = Field(default=None, max_length=255)
+    email_signature: str | None = Field(default=None, max_length=2000)
+    student_id: str | None = None
 
 
 class UserApproveRequest(BaseModel):

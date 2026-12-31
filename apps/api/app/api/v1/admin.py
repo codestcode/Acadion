@@ -193,10 +193,54 @@ def update_user(
 
     if "name" in changes and changes["name"] is not None:
         user.name = changes["name"].strip()
+    if "email" in changes and changes["email"] is not None:
+        new_email = str(changes["email"]).strip().lower()
+        if new_email != user.email.lower():
+            clash = db.scalar(
+                select(User.id).where(func.lower(User.email) == new_email, User.id != user.id)
+            )
+            if clash is not None:
+                raise AppError(
+                    code="EMAIL_ALREADY_EXISTS",
+                    message="Another account already uses this email address.",
+                    status_code=409,
+                )
+            user.email = new_email
+    if "password" in changes and changes["password"]:
+        user.password_hash = hash_password(changes["password"])
+        # Revoke active refresh tokens on password reset
+        from app.db.models import RefreshToken
+        from sqlalchemy import update as sa_update
+
+        db.execute(
+            sa_update(RefreshToken)
+            .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=utcnow())
+        )
     if "role" in changes and changes["role"] is not None:
         user.role = changes["role"]
     if "is_active" in changes and changes["is_active"] is not None:
         user.is_active = changes["is_active"]
+    if "office_hours" in changes:
+        user.office_hours = (changes["office_hours"] or "").strip() or None
+    if "email_signature" in changes:
+        user.email_signature = (changes["email_signature"] or "").strip() or None
+    if "student_id" in changes:
+        sid = (changes["student_id"] or "").strip() or None
+        if sid is not None:
+            st = db.get(Student, sid)
+            if st is None or st.deleted_at is not None:
+                raise AppError(code="STUDENT_NOT_FOUND", message="Selected student not found.", status_code=404)
+            clash_st = db.scalar(
+                select(User.id).where(User.student_id == sid, User.id != user.id)
+            )
+            if clash_st is not None:
+                raise AppError(
+                    code="STUDENT_ALREADY_LINKED",
+                    message="This student record is already linked to another user account.",
+                    status_code=409,
+                )
+        user.student_id = sid
 
     record_audit_log(
         db,
@@ -204,7 +248,7 @@ def update_user(
         action="user.update",
         entity_type="user",
         entity_id=user.id,
-        metadata={"fields": sorted(changes.keys())},
+        metadata={"fields": sorted(changes.keys()), "password_changed": bool(changes.get("password"))},
     )
     db.commit()
     db.refresh(user)

@@ -43,6 +43,8 @@ class UserRead(BaseModel):
     status: UserStatus = "active"
     is_active: bool
     student_id: str | None = None
+    office_hours: str | None = None
+    email_signature: str | None = None
     totp_enabled: bool = False
     approved_at: datetime | None = None
     last_login_at: datetime | None = None

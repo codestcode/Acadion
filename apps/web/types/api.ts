@@ -23,6 +23,8 @@ export interface User {
   status?: UserStatus;
   is_active: boolean;
   student_id?: string | null;
+  office_hours?: string | null;
+  email_signature?: string | null;
   totp_enabled?: boolean;
   approved_at?: string | null;
   last_login_at: string | null;

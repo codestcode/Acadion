@@ -8,23 +8,26 @@ import {
   Button,
   Card,
   Group,
+  Modal,
   Paper,
   PasswordInput,
   Select,
   SimpleGrid,
   Stack,
+  Switch,
   Table,
   Text,
+  Textarea,
   TextInput,
   Title,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconCheck, IconClock, IconShield, IconUserPlus, IconX } from "@tabler/icons-react";
+import { IconCheck, IconClock, IconEdit, IconShield, IconUserPlus, IconX } from "@tabler/icons-react";
 import { apiRequest, ApiError } from "@/lib/api";
 import { AppShell } from "@/components/layout/app-shell";
 import { useAuth, useI18n } from "@/components/providers";
 import { PageHeader } from "@/components/acadion/page-header";
-import type { User, UserRole } from "@/types/api";
+import type { PaginatedStudents, User, UserRole } from "@/types/api";
 
 const ROLE_OPTIONS: Array<{ value: UserRole; label: string }> = [
   { value: "advisor", label: "Professor (Advisor)" },
@@ -47,11 +50,82 @@ export default function AdminUsersPage() {
   const [pendingRoles, setPendingRoles] = React.useState<Record<string, UserRole>>({});
   const [reviewingId, setReviewingId] = React.useState<string | null>(null);
 
+  // Edit existing user modal state
+  const [editingUser, setEditingUser] = React.useState<User | null>(null);
+  const [editName, setEditName] = React.useState("");
+  const [editEmail, setEditEmail] = React.useState("");
+  const [editPassword, setEditPassword] = React.useState("");
+  const [editRole, setEditRole] = React.useState<UserRole>("advisor");
+  const [editActive, setEditActive] = React.useState(true);
+  const [editOfficeHours, setEditOfficeHours] = React.useState("");
+  const [editSignature, setEditSignature] = React.useState("");
+  const [editStudentId, setEditStudentId] = React.useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = React.useState(false);
+
   const usersQuery = useQuery<User[]>({
     queryKey: ["admin-users"],
     queryFn: () => apiRequest<User[]>("/api/v1/users"),
     enabled: Boolean(isAdmin),
   });
+
+  const studentsQuery = useQuery<PaginatedStudents>({
+    queryKey: ["admin-users-students"],
+    queryFn: () => apiRequest<PaginatedStudents>("/api/v1/students?page=1&page_size=200&sort=external_student_id"),
+    enabled: Boolean(isAdmin && editingUser),
+  });
+
+  const openEditModal = (u: User) => {
+    setEditingUser(u);
+    setEditName(u.name);
+    setEditEmail(u.email);
+    setEditPassword("");
+    setEditRole(u.role);
+    setEditActive(u.is_active);
+    setEditOfficeHours(u.office_hours ?? "");
+    setEditSignature(u.email_signature ?? "");
+    setEditStudentId(u.student_id ?? null);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingUser) return;
+    setSavingEdit(true);
+    try {
+      const body: Record<string, unknown> = {
+        name: editName.trim(),
+        email: editEmail.trim(),
+        role: editRole,
+        is_active: editActive,
+        office_hours: editOfficeHours.trim() || null,
+        email_signature: editSignature.trim() || null,
+        student_id: editRole === "viewer" ? editStudentId || null : null,
+      };
+      if (editPassword.trim()) {
+        body.password = editPassword.trim();
+      }
+      await apiRequest<User>(`/api/v1/users/${editingUser.id}`, {
+        method: "PATCH",
+        body,
+      });
+      notifications.show({
+        title: isAr ? "تم تحديث الحساب" : "User updated",
+        message: editPassword.trim()
+          ? isAr ? "تم حفظ الإعدادات وتحديث كلمة المرور." : "Settings saved and password updated."
+          : isAr ? "تم حفظ الإعدادات بنجاح." : "Account settings saved.",
+        color: "teal",
+      });
+      setEditingUser(null);
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-audit"] });
+    } catch (err) {
+      notifications.show({
+        title: isAr ? "فشل التحديث" : "Update failed",
+        message: err instanceof ApiError ? err.message : "Could not save user changes.",
+        color: "red",
+      });
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const handleCreateUser = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -321,15 +395,25 @@ export default function AdminUsersPage() {
                           {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "Never"}
                         </Table.Td>
                         <Table.Td ta="right">
-                          {isRejected ? (
-                            <Button variant="light" color="teal" size="xs" loading={reviewingId === u.id} onClick={() => void handleApproveUser(u)}>
-                              {isAr ? "موافقة" : "Approve"}
+                          <Group gap="xs" justify="flex-end" wrap="nowrap">
+                            <Button
+                              variant="light"
+                              size="xs"
+                              leftSection={<IconEdit size={13} />}
+                              onClick={() => openEditModal(u)}
+                            >
+                              {isAr ? "تعديل" : "Edit"}
                             </Button>
-                          ) : (
-                            <Button variant="default" size="xs" disabled={u.id === user?.id} onClick={() => void handleUpdateUser(u.id, { is_active: !u.is_active })}>
-                              {u.is_active ? (isAr ? "تعطيل" : "Deactivate") : (isAr ? "تفعيل" : "Reactivate")}
-                            </Button>
-                          )}
+                            {isRejected ? (
+                              <Button variant="light" color="teal" size="xs" loading={reviewingId === u.id} onClick={() => void handleApproveUser(u)}>
+                                {isAr ? "موافقة" : "Approve"}
+                              </Button>
+                            ) : (
+                              <Button variant="default" size="xs" disabled={u.id === user?.id} onClick={() => void handleUpdateUser(u.id, { is_active: !u.is_active })}>
+                                {u.is_active ? (isAr ? "تعطيل" : "Deactivate") : (isAr ? "تفعيل" : "Reactivate")}
+                              </Button>
+                            )}
+                          </Group>
                         </Table.Td>
                       </Table.Tr>
                     );
@@ -338,6 +422,90 @@ export default function AdminUsersPage() {
               </Table>
             </Table.ScrollContainer>
           </Card>
+
+          <Modal
+            opened={Boolean(editingUser)}
+            onClose={() => setEditingUser(null)}
+            size="md"
+            title={isAr ? "تعديل بيانات وإعدادات المستخدم" : "Edit User Account & Settings"}
+          >
+            <Stack gap="sm">
+              <TextInput
+                label={isAr ? "الاسم الكامل" : "Full name"}
+                value={editName}
+                onChange={(e) => setEditName(e.currentTarget.value)}
+                required
+              />
+              <TextInput
+                label={isAr ? "البريد الإلكتروني" : "Email address"}
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.currentTarget.value)}
+                required
+              />
+              <PasswordInput
+                label={isAr ? "كلمة مرور جديدة (اتركها فارغة للإبقاء على الحالية)" : "New password (leave blank to keep current)"}
+                placeholder={isAr ? "8 أحرف على الأقل" : "At least 8 characters"}
+                value={editPassword}
+                onChange={(e) => setEditPassword(e.currentTarget.value)}
+              />
+              <Select
+                label={isAr ? "الدور" : "Role"}
+                allowDeselect={false}
+                data={ROLE_OPTIONS}
+                value={editRole}
+                onChange={(v) => v && setEditRole(v as UserRole)}
+              />
+              <Switch
+                label={isAr ? "الحساب نشط" : "Account active"}
+                checked={editActive}
+                disabled={editingUser?.id === user?.id}
+                onChange={(e) => setEditActive(e.currentTarget.checked)}
+              />
+              {editRole !== "viewer" && (
+                <>
+                  <TextInput
+                    label={isAr ? "الساعات المكتبية" : "Office hours"}
+                    placeholder={isAr ? "الأحد والثلاثاء 10:00 - 12:00" : "Mon & Wed 10:00 - 12:00"}
+                    value={editOfficeHours}
+                    onChange={(e) => setEditOfficeHours(e.currentTarget.value)}
+                  />
+                  <Textarea
+                    label={isAr ? "توقيع البريد الإلكتروني" : "Email signature"}
+                    minRows={2}
+                    value={editSignature}
+                    onChange={(e) => setEditSignature(e.currentTarget.value)}
+                  />
+                </>
+              )}
+              {editRole === "viewer" && (
+                <Select
+                  label={isAr ? "ربط بسجل طالب" : "Linked student record"}
+                  placeholder={isAr ? "ابحث باسم الطالب أو الكود..." : "Search student by name or code..."}
+                  searchable
+                  clearable
+                  data={(studentsQuery.data?.items ?? []).map((s) => ({
+                    value: s.id,
+                    label: `${s.full_name ? `${s.full_name} · ` : ""}${s.external_student_id}`,
+                  }))}
+                  value={editStudentId}
+                  onChange={setEditStudentId}
+                />
+              )}
+              <Group justify="flex-end" mt="xs">
+                <Button variant="default" onClick={() => setEditingUser(null)}>
+                  {isAr ? "إلغاء" : "Cancel"}
+                </Button>
+                <Button
+                  loading={savingEdit}
+                  disabled={!editName.trim() || !editEmail.trim() || (editPassword.trim().length > 0 && editPassword.trim().length < 8)}
+                  onClick={() => void handleSaveEdit()}
+                >
+                  {isAr ? "حفظ التغييرات" : "Save changes"}
+                </Button>
+              </Group>
+            </Stack>
+          </Modal>
         </Stack>
       )}
     </AppShell>
