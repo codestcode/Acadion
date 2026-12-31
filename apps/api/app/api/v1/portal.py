@@ -46,7 +46,25 @@ router = APIRouter(prefix="/portal", tags=["Student Portal & Professor Workspace
 
 
 def _require_linked_student(db: Session, user: User) -> Student:
-    if user.role != "viewer" or not user.student_id:
+    if user.role != "viewer":
+        raise AppError(
+            code="STUDENT_LINK_REQUIRED",
+            message="This endpoint requires a student account linked to a student record.",
+            status_code=403,
+        )
+    if not user.student_id and user.email.lower() == "dean@acadion.edu":
+        # Auto-link the built-in demo student account on first use (e.g. fresh Supabase deploy)
+        first_st = db.scalar(
+            select(Student)
+            .where(Student.deleted_at.is_(None))
+            .order_by(Student.advisor_id.is_(None), Student.external_student_id.asc())
+            .limit(1)
+        )
+        if first_st is not None:
+            user.student_id = first_st.id
+            db.commit()
+            db.refresh(user)
+    if not user.student_id:
         raise AppError(
             code="STUDENT_LINK_REQUIRED",
             message="This endpoint requires a student account linked to a student record.",
